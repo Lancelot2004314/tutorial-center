@@ -1,0 +1,1038 @@
+{% extends "base.html" %}
+
+{% block title %}排课计划管理{% endblock %}
+
+{% block content %}
+<div class="container-fluid mt-4">
+    <div class="row">
+        <div class="col-12">
+            <div class="d-flex justify-content-between align-items-center mb-4">
+                <h2>📚 排课计划管理</h2>
+                <div>
+                    <button type="button" class="btn btn-warning" onclick="checkIntegrationStatus()">
+                        <i class="fas fa-link"></i> 系统集成状态
+                    </button>
+                    <button type="button" class="btn btn-info" onclick="showAnalytics()">
+                        <i class="fas fa-chart-bar"></i> 统计分析
+                    </button>
+                    <button type="button" class="btn btn-success" onclick="showGenerateSchedule()">
+                        <i class="fas fa-calendar-plus"></i> 生成课程表
+                    </button>
+                </div>
+            </div>
+
+            <!-- 统计卡片 -->
+            <div class="row mb-4">
+                <div class="col-md-3">
+                    <div class="card bg-primary text-white">
+                        <div class="card-body">
+                            <div class="d-flex justify-content-between">
+                                <div>
+                                    <h5 class="card-title">总计划数</h5>
+                                    <h3 class="mb-0">{{ stats.total_plans }}</h3>
+                                </div>
+                                <div class="align-self-center">
+                                    <i class="fas fa-calendar-alt fa-2x"></i>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-3">
+                    <div class="card bg-success text-white">
+                        <div class="card-body">
+                            <div class="d-flex justify-content-between">
+                                <div>
+                                    <h5 class="card-title">活跃科目</h5>
+                                    <h3 class="mb-0">{{ stats.active_subjects }}</h3>
+                                </div>
+                                <div class="align-self-center">
+                                    <i class="fas fa-book fa-2x"></i>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-3">
+                    <div class="card bg-warning text-white">
+                        <div class="card-body">
+                            <div class="d-flex justify-content-between">
+                                <div>
+                                    <h5 class="card-title">周课时数</h5>
+                                    <h3 class="mb-0">{{ stats.total_class_hours }}</h3>
+                                </div>
+                                <div class="align-self-center">
+                                    <i class="fas fa-clock fa-2x"></i>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-3">
+                    <div class="card bg-info text-white">
+                        <div class="card-body">
+                            <div class="d-flex justify-content-between">
+                                <div>
+                                    <h5 class="card-title">模板数量</h5>
+                                    <h3 class="mb-0">{{ stats.total_templates }}</h3>
+                                </div>
+                                <div class="align-self-center">
+                                    <i class="fas fa-layer-group fa-2x"></i>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 搜索和过滤 -->
+            <div class="card mb-4">
+                <div class="card-header">
+                    <h5><i class="fas fa-search"></i> 搜索和过滤</h5>
+                </div>
+                <div class="card-body">
+                    <div class="row">
+                        <div class="col-md-4">
+                            <label for="searchInput" class="form-label">搜索</label>
+                            <input type="text" class="form-control" id="searchInput" placeholder="搜索科目、年级或教师...">
+                        </div>
+                        <div class="col-md-3">
+                            <label for="gradeFilter" class="form-label">年级筛选</label>
+                            <select class="form-select" id="gradeFilter">
+                                <option value="">所有年级</option>
+                                <option value="小一至小六">小一至小六</option>
+                                <option value="中一至中三">中一至中三</option>
+                                <option value="中四至中六">中四至中六</option>
+                            </select>
+                        </div>
+                        <div class="col-md-3">
+                            <label for="subjectFilter" class="form-label">科目筛选</label>
+                            <select class="form-select" id="subjectFilter">
+                                <option value="">所有科目</option>
+                                <option value="数学">数学</option>
+                                <option value="英文">英文</option>
+                                <option value="物理">物理</option>
+                                <option value="化学">化学</option>
+                                <option value="生物">生物</option>
+                            </select>
+                        </div>
+                        <div class="col-md-2">
+                            <label class="form-label">&nbsp;</label>
+                            <div>
+                                <button type="button" class="btn btn-primary" onclick="applyFilters()">
+                                    <i class="fas fa-filter"></i> 应用
+                                </button>
+                                <button type="button" class="btn btn-secondary" onclick="clearFilters()">
+                                    <i class="fas fa-times"></i> 清除
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 排课计划列表 -->
+            <div class="card">
+                <div class="card-header">
+                    <h5><i class="fas fa-list"></i> 排课计划列表</h5>
+                </div>
+                <div class="card-body">
+                    <div class="table-responsive">
+                        <table class="table table-hover">
+                            <thead class="table-dark">
+                                <tr>
+                                    <th>年级</th>
+                                    <th>科目</th>
+                                    <th>上课时间</th>
+                                    <th>授课教师</th>
+                                    <th>教室</th>
+                                    <th>班级人数</th>
+                                    <th>周课次</th>
+                                    <th>时长</th>
+                                    <th>状态</th>
+                                    <th>操作</th>
+                                </tr>
+                            </thead>
+                            <tbody id="plansList">
+                                {% for plan in course_plans %}
+                                <tr data-plan-id="{{ plan.id }}">
+                                    <td>{{ plan.grade_range }}</td>
+                                    <td>
+                                        <span class="badge bg-primary">{{ plan.subject_name }}</span>
+                                    </td>
+                                    <td>
+                                        <small>{{ plan.weekdays }}</small><br>
+                                        <code>{{ plan.time_slots }}</code>
+                                    </td>
+                                    <td>
+                                        {% set teachers = plan.teachers.split('\n') %}
+                                        {% for teacher in teachers[:2] %}
+                                        <div class="text-sm">{{ teacher.strip() }}</div>
+                                        {% endfor %}
+                                        {% if teachers|length > 2 %}
+                                        <small class="text-muted">+{{ teachers|length - 2 }} 更多</small>
+                                        {% endif %}
+                                    </td>
+                                    <td>
+                                        <span class="badge bg-info">{{ plan.classroom_code }}</span>
+                                    </td>
+                                    <td>
+                                        <span class="badge bg-warning text-dark">{{ plan.class_size }}人</span>
+                                    </td>
+                                    <td>{{ plan.weekly_frequency }}次/周</td>
+                                    <td>{{ plan.duration_per_class }}</td>
+                                    <td>
+                                        {% if plan.is_active %}
+                                        <span class="badge bg-success">启用</span>
+                                        {% else %}
+                                        <span class="badge bg-secondary">禁用</span>
+                                        {% endif %}
+                                    </td>
+                                    <td>
+                                        <div class="btn-group btn-group-sm" role="group">
+                                            <button type="button" class="btn btn-outline-primary"
+                                                onclick="editPlan({{ plan.id }})" title="编辑">
+                                                <i class="fas fa-edit"></i>
+                                            </button>
+                                            <button type="button" class="btn btn-outline-success"
+                                                onclick="generateFromPlan({{ plan.id }})" title="生成课程表">
+                                                <i class="fas fa-calendar-plus"></i>
+                                            </button>
+                                            <button type="button" class="btn btn-outline-warning"
+                                                onclick="togglePlanStatus({{ plan.id }})" title="切换状态">
+                                                <i class="fas fa-power-off"></i>
+                                            </button>
+                                        </div>
+                                    </td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <!-- 分页 -->
+                    <nav aria-label="Page navigation" id="pagination">
+                        <!-- 分页控件将通过JavaScript动态生成 -->
+                    </nav>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 编辑排课计划模态框 -->
+<div class="modal fade" id="editPlanModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">编辑排课计划</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <form id="editPlanForm">
+                    <input type="hidden" id="editPlanId">
+                    <div class="row">
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label for="editGradeRange" class="form-label">年级范围</label>
+                                <input type="text" class="form-control" id="editGradeRange" required>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label for="editSubjectName" class="form-label">科目名称</label>
+                                <input type="text" class="form-control" id="editSubjectName" required>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="row">
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label for="editWeekdays" class="form-label">上课星期</label>
+                                <input type="text" class="form-control" id="editWeekdays" required>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label for="editTimeSlots" class="form-label">时间段</label>
+                                <input type="text" class="form-control" id="editTimeSlots" required>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="mb-3">
+                        <label for="editTeachers" class="form-label">授课教师</label>
+                        <textarea class="form-control" id="editTeachers" rows="2" required></textarea>
+                    </div>
+                    <div class="row">
+                        <div class="col-md-3">
+                            <div class="mb-3">
+                                <label for="editWeeklyFrequency" class="form-label">周课次</label>
+                                <input type="number" class="form-control" id="editWeeklyFrequency" min="1" required>
+                            </div>
+                        </div>
+                        <div class="col-md-3">
+                            <div class="mb-3">
+                                <label for="editDuration" class="form-label">每节时长</label>
+                                <input type="text" class="form-control" id="editDuration" required>
+                            </div>
+                        </div>
+                        <div class="col-md-3">
+                            <div class="mb-3">
+                                <label for="editClassroom" class="form-label">教室</label>
+                                <input type="text" class="form-control" id="editClassroom" required>
+                            </div>
+                        </div>
+                        <div class="col-md-3">
+                            <div class="mb-3">
+                                <label for="editClassSize" class="form-label">班级人数</label>
+                                <input type="number" class="form-control" id="editClassSize" min="1" required>
+                            </div>
+                        </div>
+                    </div>
+                </form>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" onclick="cancelEdit()">取消</button>
+                <button type="button" class="btn btn-primary" onclick="savePlan()">保存更改</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 生成课程表模态框 -->
+<div class="modal fade" id="generateScheduleModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">生成课程表</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <form id="generateScheduleForm">
+                    <input type="hidden" id="generatePlanId">
+                    <div class="mb-3">
+                        <label for="generateStartDate" class="form-label">开始日期</label>
+                        <input type="date" class="form-control" id="generateStartDate" required>
+                    </div>
+                    <div class="mb-3">
+                        <label for="generateEndDate" class="form-label">结束日期</label>
+                        <input type="date" class="form-control" id="generateEndDate" required>
+                    </div>
+                    <div class="alert alert-info">
+                        <small>系统将根据排课计划的时间设置，在指定日期范围内生成具体的课程安排</small>
+                    </div>
+                </form>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal"
+                    onclick="cancelGenerate()">取消</button>
+                <button type="button" class="btn btn-success" onclick="executeGenerate()">生成课程表</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 统计分析模态框 -->
+<div class="modal fade" id="analyticsModal" tabindex="-1">
+    <div class="modal-dialog modal-xl">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">📊 排课统计分析</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div id="analyticsContent">
+                    <div class="text-center">
+                        <div class="spinner-border" role="status">
+                            <span class="visually-hidden">Loading...</span>
+                        </div>
+                        <p>正在加载统计数据...</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 系统集成状态模态框 -->
+<div class="modal fade" id="integrationModal" tabindex="-1">
+    <div class="modal-dialog modal-xl">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">🔗 系统集成状态</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div id="integrationContent">
+                    <div class="text-center">
+                        <div class="spinner-border" role="status">
+                            <span class="visually-hidden">Loading...</span>
+                        </div>
+                        <p>正在检查系统集成状态...</p>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">关闭</button>
+                <button type="button" class="btn btn-primary" id="autoCreateBtn" onclick="autoCreateMissing()"
+                    style="display: none;">
+                    <i class="fas fa-magic"></i> 自动创建缺失项
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    let currentPage = 1;
+    let currentFilters = {};
+
+    // 应用过滤器
+    function applyFilters() {
+        currentFilters = {
+            search: document.getElementById('searchInput').value,
+            grade: document.getElementById('gradeFilter').value,
+            subject: document.getElementById('subjectFilter').value
+        };
+        currentPage = 1;
+        loadPlans();
+    }
+
+    // 清除过滤器
+    function clearFilters() {
+        document.getElementById('searchInput').value = '';
+        document.getElementById('gradeFilter').value = '';
+        document.getElementById('subjectFilter').value = '';
+        currentFilters = {};
+        currentPage = 1;
+        loadPlans();
+    }
+
+    // 加载排课计划列表
+    function loadPlans() {
+        const params = new URLSearchParams({
+            page: currentPage,
+            per_page: 20,
+            ...currentFilters
+        });
+
+        fetch(`/course-plan/api/plans?${params}`)
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    updatePlansList(data.plans);
+                    updatePagination(data.pagination);
+                } else {
+                    showAlert('error', '加载失败: ' + data.error);
+                }
+            })
+            .catch(error => {
+                showAlert('error', '加载失败: ' + error.message);
+            });
+    }
+
+    // 更新计划列表
+    function updatePlansList(plans) {
+        const tbody = document.getElementById('plansList');
+        tbody.innerHTML = '';
+
+        plans.forEach(plan => {
+            const row = document.createElement('tr');
+            row.setAttribute('data-plan-id', plan.id);
+
+            const teachers = plan.teachers.split('\\n').slice(0, 2).join(', ');
+            const moreTeachers = plan.teachers.split('\\n').length > 2 ? `+${plan.teachers.split('\\n').length - 2} 更多` : '';
+
+            row.innerHTML = `
+            <td>${plan.grade_range}</td>
+            <td><span class="badge bg-primary">${plan.subject_name}</span></td>
+            <td>
+                <small>${plan.weekdays}</small><br>
+                <code>${plan.time_slots}</code>
+            </td>
+            <td>
+                ${teachers}
+                ${moreTeachers ? `<br><small class="text-muted">${moreTeachers}</small>` : ''}
+            </td>
+            <td><span class="badge bg-info">${plan.classroom_code}</span></td>
+            <td><span class="badge bg-warning text-dark">${plan.class_size}人</span></td>
+            <td>${plan.weekly_frequency}次/周</td>
+            <td>${plan.duration_per_class}</td>
+            <td>
+                <span class="badge bg-${plan.is_active ? 'success' : 'secondary'}">
+                    ${plan.is_active ? '启用' : '禁用'}
+                </span>
+            </td>
+            <td>
+                <div class="btn-group btn-group-sm" role="group">
+                    <button type="button" class="btn btn-outline-primary" 
+                            onclick="editPlan(${plan.id})" title="编辑">
+                        <i class="fas fa-edit"></i>
+                    </button>
+                    <button type="button" class="btn btn-outline-success" 
+                            onclick="generateFromPlan(${plan.id})" title="生成课程表">
+                        <i class="fas fa-calendar-plus"></i>
+                    </button>
+                    <button type="button" class="btn btn-outline-warning" 
+                            onclick="togglePlanStatus(${plan.id})" title="切换状态">
+                        <i class="fas fa-power-off"></i>
+                    </button>
+                </div>
+            </td>
+        `;
+
+            tbody.appendChild(row);
+        });
+    }
+
+    // 编辑排课计划
+    function editPlan(planId) {
+        fetch(`/course-plan/api/plan/${planId}`)
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    const plan = data.plan;
+                    document.getElementById('editPlanId').value = plan.id;
+                    document.getElementById('editGradeRange').value = plan.grade_range;
+                    document.getElementById('editSubjectName').value = plan.subject_name;
+                    document.getElementById('editWeekdays').value = plan.weekdays;
+                    document.getElementById('editTimeSlots').value = plan.time_slots;
+                    document.getElementById('editTeachers').value = plan.teachers;
+                    document.getElementById('editWeeklyFrequency').value = plan.weekly_frequency;
+                    document.getElementById('editDuration').value = plan.duration_per_class;
+                    document.getElementById('editClassroom').value = plan.classroom_code;
+                    document.getElementById('editClassSize').value = plan.class_size;
+
+                    $('#editPlanModal').modal('show');
+                } else {
+                    showAlert('error', '加载计划详情失败: ' + data.error);
+                }
+            });
+    }
+
+    // 保存排课计划
+    function savePlan() {
+        const planId = document.getElementById('editPlanId').value;
+
+        // 验证必填字段
+        const requiredFields = [
+            { id: 'editGradeRange', name: '年级范围' },
+            { id: 'editSubjectName', name: '科目名称' },
+            { id: 'editWeekdays', name: '上课星期' },
+            { id: 'editTimeSlots', name: '时间段' },
+            { id: 'editTeachers', name: '授课教师' }
+        ];
+
+        for (let field of requiredFields) {
+            const value = document.getElementById(field.id).value.trim();
+            if (!value) {
+                showAlert('error', `请填写${field.name}`);
+                document.getElementById(field.id).focus();
+                return;
+            }
+        }
+
+        const formData = {
+            grade_range: document.getElementById('editGradeRange').value.trim(),
+            subject_name: document.getElementById('editSubjectName').value.trim(),
+            weekdays: document.getElementById('editWeekdays').value.trim(),
+            time_slots: document.getElementById('editTimeSlots').value.trim(),
+            teachers: document.getElementById('editTeachers').value.trim(),
+            weekly_frequency: parseInt(document.getElementById('editWeeklyFrequency').value) || 1,
+            duration_per_class: document.getElementById('editDuration').value.trim(),
+            classroom_code: document.getElementById('editClassroom').value.trim(),
+            class_size: parseInt(document.getElementById('editClassSize').value) || 1
+        };
+
+        fetch(`/course-plan/api/plan/${planId}/update`, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+            },
+            body: JSON.stringify(formData)
+        })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    showAlert('success', data.message);
+                    $('#editPlanModal').modal('hide');
+                    loadPlans();
+                } else {
+                    showAlert('error', '保存失败: ' + data.error);
+                }
+            })
+            .catch(error => {
+                showAlert('error', '保存失败: ' + error.message);
+            });
+    }
+
+    // 取消编辑 (Bootstrap 4 版本)
+    function cancelEdit() {
+        console.log('cancelEdit 函数被调用');
+        // 使用Bootstrap 4的方式关闭模态框
+        $('#editPlanModal').modal('hide');
+        console.log('使用Bootstrap 4关闭模态框');
+
+        // 清空表单数据
+        const form = document.getElementById('editPlanForm');
+        if (form) {
+            form.reset();
+            console.log('表单已重置');
+        }
+    }
+
+    // 取消生成课程表 (Bootstrap 4 版本)
+    function cancelGenerate() {
+        console.log('cancelGenerate 函数被调用');
+        // 使用Bootstrap 4的方式关闭模态框
+        $('#generateScheduleModal').modal('hide');
+        console.log('使用Bootstrap 4关闭生成课程表模态框');
+
+        // 清空表单数据
+        const form = document.getElementById('generateScheduleForm');
+        if (form) {
+            form.reset();
+            console.log('生成课程表表单已重置');
+        }
+    }
+
+    // 切换计划状态
+    function togglePlanStatus(planId) {
+        fetch(`/course-plan/api/plan/${planId}/toggle-status`, {
+            method: 'POST'
+        })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    showAlert('success', data.message);
+                    loadPlans();
+                } else {
+                    showAlert('error', '操作失败: ' + data.error);
+                }
+            });
+    }
+
+    // 生成课程表
+    function generateFromPlan(planId) {
+        document.getElementById('generatePlanId').value = planId;
+        // 设置默认日期范围（未来4周）
+        const today = new Date();
+        const endDate = new Date(today.getTime() + 28 * 24 * 60 * 60 * 1000);
+
+        document.getElementById('generateStartDate').value = today.toISOString().split('T')[0];
+        document.getElementById('generateEndDate').value = endDate.toISOString().split('T')[0];
+
+        $('#generateScheduleModal').modal('show');
+    }
+
+    // 执行生成课程表
+    function executeGenerate() {
+        const formData = {
+            plan_id: document.getElementById('generatePlanId').value,
+            start_date: document.getElementById('generateStartDate').value,
+            end_date: document.getElementById('generateEndDate').value
+        };
+
+        fetch('/course-plan/api/generate-schedule', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+            },
+            body: JSON.stringify(formData)
+        })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    showAlert('success', data.message);
+                    $('#generateScheduleModal').modal('hide');
+                } else {
+                    showAlert('error', '生成失败: ' + data.error);
+                }
+            });
+    }
+
+    // 显示统计分析
+    function showAnalytics() {
+        $('#analyticsModal').modal('show');
+
+        // 加载统计数据
+        fetch('/course-plan/api/stats')
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    displayAnalytics(data.stats);
+                } else {
+                    document.getElementById('analyticsContent').innerHTML =
+                        '<div class="alert alert-danger">加载统计数据失败: ' + data.error + '</div>';
+                }
+            });
+    }
+
+    // 显示统计分析内容
+    function displayAnalytics(stats) {
+        const content = document.getElementById('analyticsContent');
+
+        let html = `
+        <div class="row mb-4">
+            <div class="col-md-4">
+                <div class="card bg-light">
+                    <div class="card-body text-center">
+                        <h5>总排课计划</h5>
+                        <h2 class="text-primary">${stats.total_plans}</h2>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-4">
+                <div class="card bg-light">
+                    <div class="card-body text-center">
+                        <h5>总报名学员</h5>
+                        <h2 class="text-success">${stats.total_enrollments}</h2>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-4">
+                <div class="card bg-light">
+                    <div class="card-body text-center">
+                        <h5>教师数量</h5>
+                        <h2 class="text-info">${stats.teacher_workload.length}</h2>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <div class="row">
+            <div class="col-md-6">
+                <h5>年级分布</h5>
+                <div class="table-responsive">
+                    <table class="table table-sm">
+                        <thead>
+                            <tr><th>年级</th><th>计划数</th></tr>
+                        </thead>
+                        <tbody>
+    `;
+
+        stats.grade_distribution.forEach(item => {
+            html += `<tr><td>${item.grade}</td><td>${item.count}</td></tr>`;
+        });
+
+        html += `
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+            <div class="col-md-6">
+                <h5>科目分布</h5>
+                <div class="table-responsive">
+                    <table class="table table-sm">
+                        <thead>
+                            <tr><th>科目</th><th>计划数</th><th>学生数</th></tr>
+                        </thead>
+                        <tbody>
+    `;
+
+        stats.subject_distribution.forEach(item => {
+            html += `<tr><td>${item.subject}</td><td>${item.count}</td><td>${item.students}</td></tr>`;
+        });
+
+        html += `
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+        
+        <div class="row mt-4">
+            <div class="col-12">
+                <h5>教师工作量</h5>
+                <div class="table-responsive">
+                    <table class="table">
+                        <thead>
+                            <tr><th>教师</th><th>周课次</th><th>总课时</th><th>授课科目</th></tr>
+                        </thead>
+                        <tbody>
+    `;
+
+        stats.teacher_workload.forEach(teacher => {
+            html += `
+            <tr>
+                <td>${teacher.name}</td>
+                <td>${teacher.classes}</td>
+                <td>${teacher.total_hours.toFixed(1)}</td>
+                <td>${teacher.subjects.join(', ')}</td>
+            </tr>
+        `;
+        });
+
+        html += `
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    `;
+
+        content.innerHTML = html;
+    }
+
+    // 显示生成课程表选项
+    function showGenerateSchedule() {
+        alert('此功能将允许批量为所有排课计划生成课程表，请使用单个计划的生成功能。');
+    }
+
+    // 检查系统集成状态
+    function checkIntegrationStatus() {
+        $('#integrationModal').modal('show');
+
+        fetch('/course-plan/api/integration-status')
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    displayIntegrationStatus(data.integration_status);
+                } else {
+                    document.getElementById('integrationContent').innerHTML =
+                        '<div class="alert alert-danger">检查集成状态失败: ' + data.error + '</div>';
+                }
+            })
+            .catch(error => {
+                document.getElementById('integrationContent').innerHTML =
+                    '<div class="alert alert-danger">检查集成状态失败: ' + error.message + '</div>';
+            });
+    }
+
+    // 显示系统集成状态
+    function displayIntegrationStatus(status) {
+        const content = document.getElementById('integrationContent');
+        const autoCreateBtn = document.getElementById('autoCreateBtn');
+
+        const isReady = status.integration_readiness.ready_to_integrate;
+        const hasMissing = status.integration_readiness.missing_teachers.length > 0 ||
+            status.integration_readiness.missing_classrooms.length > 0 ||
+            status.integration_readiness.missing_subjects.length > 0;
+
+        let html = `
+        <div class="row mb-4">
+            <div class="col-12">
+                <div class="alert alert-${isReady ? 'success' : 'warning'}">
+                    <h6><i class="fas fa-${isReady ? 'check-circle' : 'exclamation-triangle'}"></i> 
+                    ${isReady ? '系统已准备好完全集成' : '需要完善部分数据才能完全集成'}</h6>
+                    <p class="mb-0">
+                        ${isReady ? '所有排课计划的教师和教室都已在主系统中存在，可以直接生成到主课程表。' :
+                '部分教师或教室在主系统中不存在，建议先创建这些资源。'}
+                    </p>
+                </div>
+            </div>
+        </div>
+        
+        <div class="row mb-4">
+            <div class="col-md-6">
+                <div class="card">
+                    <div class="card-header">
+                        <h6>📊 现有系统数据</h6>
+                    </div>
+                    <div class="card-body">
+                        <div class="row text-center">
+                            <div class="col-3">
+                                <h4 class="text-primary">${status.existing_system.teachers}</h4>
+                                <small>教师</small>
+                            </div>
+                            <div class="col-3">
+                                <h4 class="text-success">${status.existing_system.classrooms}</h4>
+                                <small>教室</small>
+                            </div>
+                            <div class="col-3">
+                                <h4 class="text-info">${status.existing_system.subjects}</h4>
+                                <small>科目</small>
+                            </div>
+                            <div class="col-3">
+                                <h4 class="text-warning">${status.existing_system.schedules}</h4>
+                                <small>课程</small>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-6">
+                <div class="card">
+                    <div class="card-header">
+                        <h6>📚 排课计划数据</h6>
+                    </div>
+                    <div class="card-body">
+                        <div class="row text-center">
+                            <div class="col-3">
+                                <h4 class="text-primary">${status.course_plans.unique_teachers}</h4>
+                                <small>需要教师</small>
+                            </div>
+                            <div class="col-3">
+                                <h4 class="text-success">${status.course_plans.unique_classrooms}</h4>
+                                <small>需要教室</small>
+                            </div>
+                            <div class="col-3">
+                                <h4 class="text-info">${status.course_plans.unique_subjects}</h4>
+                                <small>需要科目</small>
+                            </div>
+                            <div class="col-3">
+                                <h4 class="text-warning">${status.course_plans.total_plans}</h4>
+                                <small>计划数</small>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    `;
+
+        if (hasMissing) {
+            html += `
+            <div class="row">
+                <div class="col-12">
+                    <div class="card border-warning">
+                        <div class="card-header bg-warning text-dark">
+                            <h6><i class="fas fa-exclamation-triangle"></i> 需要创建的资源</h6>
+                        </div>
+                        <div class="card-body">
+                            <div class="row">
+        `;
+
+            if (status.integration_readiness.missing_teachers.length > 0) {
+                html += `
+                <div class="col-md-4">
+                    <h6>👨‍🏫 缺失教师 (${status.integration_readiness.missing_teachers.length})</h6>
+                    <ul class="list-unstyled">
+            `;
+                status.integration_readiness.missing_teachers.slice(0, 5).forEach(teacher => {
+                    html += `<li><small>• ${teacher}</small></li>`;
+                });
+                if (status.integration_readiness.missing_teachers.length > 5) {
+                    html += `<li><small>... 还有 ${status.integration_readiness.missing_teachers.length - 5} 个</small></li>`;
+                }
+                html += `</ul></div>`;
+            }
+
+            if (status.integration_readiness.missing_classrooms.length > 0) {
+                html += `
+                <div class="col-md-4">
+                    <h6>🏫 缺失教室 (${status.integration_readiness.missing_classrooms.length})</h6>
+                    <ul class="list-unstyled">
+            `;
+                status.integration_readiness.missing_classrooms.forEach(classroom => {
+                    html += `<li><small>• ${classroom}</small></li>`;
+                });
+                html += `</ul></div>`;
+            }
+
+            if (status.integration_readiness.missing_subjects.length > 0) {
+                html += `
+                <div class="col-md-4">
+                    <h6>📖 缺失科目 (${status.integration_readiness.missing_subjects.length})</h6>
+                    <ul class="list-unstyled">
+            `;
+                status.integration_readiness.missing_subjects.forEach(subject => {
+                    html += `<li><small>• ${subject}</small></li>`;
+                });
+                html += `</ul></div>`;
+            }
+
+            html += `
+                            </div>
+                            <div class="mt-3">
+                                <div class="alert alert-info">
+                                    <small>
+                                        <i class="fas fa-lightbulb"></i> 
+                                        <strong>建议:</strong> 点击下方"自动创建缺失项"按钮，系统将自动在主系统中创建这些教师、教室和科目，
+                                        然后您就可以无冲突地生成课程表到主系统了。
+                                    </small>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        `;
+
+            // 显示自动创建按钮
+            autoCreateBtn.style.display = 'inline-block';
+        } else {
+            html += `
+            <div class="alert alert-success">
+                <i class="fas fa-check-circle"></i> 
+                <strong>恭喜!</strong> 所有资源都已准备就绪，您可以直接使用"生成课程表"功能将排课计划同步到主课程表系统。
+            </div>
+        `;
+            autoCreateBtn.style.display = 'none';
+        }
+
+        content.innerHTML = html;
+    }
+
+    // 自动创建缺失的资源
+    function autoCreateMissing() {
+        if (!confirm('确定要自动创建缺失的教师、教室和科目吗？这将在主系统中添加新的数据。')) {
+            return;
+        }
+
+        fetch('/course-plan/api/auto-create-missing', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+            }
+        })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    showAlert('success', data.message);
+                    // 重新检查集成状态
+                    setTimeout(() => {
+                        checkIntegrationStatus();
+                    }, 1000);
+                } else {
+                    showAlert('error', '创建失败: ' + data.error);
+                }
+            })
+            .catch(error => {
+                showAlert('error', '创建失败: ' + error.message);
+            });
+    }
+
+    // 工具函数
+    function showAlert(type, message) {
+        const alertDiv = document.createElement('div');
+        alertDiv.className = `alert alert-${type === 'error' ? 'danger' : type} alert-dismissible fade show`;
+        alertDiv.innerHTML = `
+        ${message}
+        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    `;
+
+        const container = document.querySelector('.container-fluid');
+        container.insertBefore(alertDiv, container.firstChild);
+
+        setTimeout(() => {
+            alertDiv.remove();
+        }, 5000);
+    }
+
+    function updatePagination(pagination) {
+        // 分页功能的实现（简化版）
+        const paginationContainer = document.getElementById('pagination');
+        paginationContainer.innerHTML = `
+        <div class="d-flex justify-content-between align-items-center">
+            <span>显示第 ${((pagination.current_page - 1) * pagination.per_page) + 1} - 
+                  ${Math.min(pagination.current_page * pagination.per_page, pagination.total)} 条，
+                  共 ${pagination.total} 条记录</span>
+            <div>
+                第 ${pagination.current_page} / ${pagination.pages} 页
+            </div>
+        </div>
+    `;
+    }
+
+    // 页面加载完成后初始化
+    document.addEventListener('DOMContentLoaded', function () {
+        // 为搜索框添加回车事件
+        document.getElementById('searchInput').addEventListener('keypress', function (e) {
+            if (e.key === 'Enter') {
+                applyFilters();
+            }
+        });
+    });
+</script>
+{% endblock %}

@@ -1,0 +1,73 @@
+{% extends "base.html" %}
+
+{% block title %}管理员验证{% endblock %}
+
+{% block content %}
+<div class="container mt-5">
+    <div class="row justify-content-center">
+        <div class="col-md-4">
+            <div class="card shadow">
+                <div class="card-header bg-primary text-white text-center">
+                    <h4><i class="fas fa-shield-alt"></i> 管理员验证</h4>
+                </div>
+                <div class="card-body">
+                    <p class="text-muted text-center mb-4">
+                        此页面需要管理员权限才能访问
+                    </p>
+
+                    <form method="POST">
+                        <div class="form-group">
+                            <label for="password">
+                                <i class="fas fa-key"></i> 管理员密码：
+                            </label>
+                            <input type="password" id="password" name="password" class="form-control"
+                                placeholder="请输入管理员密码" required autofocus>
+                        </div>
+
+                        <button type="submit" class="btn btn-primary btn-block">
+                            <i class="fas fa-sign-in-alt"></i> 验证身份
+                        </button>
+                    </form>
+
+                    <div class="text-center mt-3">
+                        <a href="{{ url_for('main.list_students') }}" class="btn btn-link">
+                            <i class="fas fa-arrow-left"></i> 返回学生列表
+                        </a>
+                    </div>
+                </div>
+                <div class="card-footer text-muted text-center">
+                    <small>
+                        <i class="fas fa-info-circle"></i>
+                        管理员会话有效期：2小时
+                    </small>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+    .card {
+        border: none;
+        border-radius: 10px;
+    }
+
+    .card-header {
+        border-radius: 10px 10px 0 0 !important;
+    }
+
+    .form-control:focus {
+        border-color: #007bff;
+        box-shadow: 0 0 0 0.2rem rgba(0, 123, 255, 0.25);
+    }
+
+    .btn-primary {
+        background: linear-gradient(45deg, #007bff, #0056b3);
+        border: none;
+    }
+
+    .btn-primary:hover {
+        background: linear-gradient(45deg, #0056b3, #004085);
+    }
+</style>
+{% endblock %}

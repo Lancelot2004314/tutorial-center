@@ -1,0 +1,491 @@
+{% extends "base.html" %}
+
+{% block title %}Excel数据导入{% endblock %}
+
+{% block content %}
+<div class="container mt-4">
+    <div class="row">
+        <div class="col-12">
+            <h2 class="mb-4">📊 Excel数据导入管理</h2>
+
+            <!-- 导入类型选择 -->
+            <div class="card mb-4">
+                <div class="card-header">
+                    <h5>🎯 选择导入类型</h5>
+                </div>
+                <div class="card-body">
+                    <div class="row">
+                        <div class="col-md-6">
+                            <div class="card border-primary h-100">
+                                <div class="card-body text-center">
+                                    <h5 class="card-title">📚 排课计划导入</h5>
+                                    <p class="card-text">导入Excel格式的排课计划，包含年级、科目、时间、教师等信息</p>
+                                    <button type="button" class="btn btn-primary"
+                                        onclick="selectImportType('course_plan')">
+                                        选择此类型
+                                    </button>
+                                    <a href="{{ url_for('excel_import.download_template', template_type='course_plan') }}"
+                                        class="btn btn-outline-primary ms-2">
+                                        下载模板
+                                    </a>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="card border-success h-100">
+                                <div class="card-body text-center">
+                                    <h5 class="card-title">👥 学员报名导入</h5>
+                                    <p class="card-text">导入学员报读资料，包含学生信息、报名科目、跟进状态等</p>
+                                    <button type="button" class="btn btn-success"
+                                        onclick="selectImportType('student_enrollment')">
+                                        选择此类型
+                                    </button>
+                                    <a href="{{ url_for('excel_import.download_template', template_type='student_enrollment') }}"
+                                        class="btn btn-outline-success ms-2">
+                                        下载模板
+                                    </a>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 文件上传区域 -->
+            <div class="card mb-4" id="upload-section" style="display: none;">
+                <div class="card-header">
+                    <h5 id="upload-title">📤 上传Excel文件</h5>
+                </div>
+                <div class="card-body">
+                    <form id="upload-form" enctype="multipart/form-data">
+                        <input type="hidden" id="file_type" name="file_type" value="">
+
+                        <!-- 拖拽上传区域 -->
+                        <div class="upload-area border-2 border-dashed border-secondary rounded p-4 text-center mb-3"
+                            id="dropZone">
+                            <div class="upload-icon mb-3">
+                                <i class="fas fa-cloud-upload-alt fa-3x text-muted"></i>
+                            </div>
+                            <p class="mb-2">将Excel文件拖拽到此处，或</p>
+                            <input type="file" id="fileInput" name="file" accept=".xlsx,.xls" style="display: none;">
+                            <button type="button" class="btn btn-primary"
+                                onclick="document.getElementById('fileInput').click()">
+                                选择文件
+                            </button>
+                            <p class="text-muted mt-2 mb-0">支持.xlsx和.xls格式，最大10MB</p>
+                        </div>
+
+                        <!-- 文件信息显示 -->
+                        <div id="file-info" style="display: none;" class="alert alert-info">
+                            <strong>选中文件：</strong> <span id="file-name"></span>
+                        </div>
+
+                        <!-- 模板名称输入（仅排课计划） -->
+                        <div id="template-name-section" style="display: none;" class="mb-3">
+                            <label for="template_name" class="form-label">模板名称（可选）</label>
+                            <input type="text" class="form-control" id="template_name" name="template_name"
+                                placeholder="例如：2024秋季排课计划">
+                        </div>
+                    </form>
+                </div>
+            </div>
+
+            <!-- 文件预览区域 -->
+            <div class="card mb-4" id="preview-section" style="display: none;">
+                <div class="card-header d-flex justify-content-between align-items-center">
+                    <h5>👀 数据预览</h5>
+                    <button type="button" class="btn btn-sm btn-outline-secondary" onclick="refreshPreview()">
+                        刷新预览
+                    </button>
+                </div>
+                <div class="card-body">
+                    <!-- 文件信息 -->
+                    <div id="file-stats" class="row mb-3">
+                        <div class="col-md-3">
+                            <div class="text-center">
+                                <h6 class="text-muted">总行数</h6>
+                                <span class="h5" id="total-rows">-</span>
+                            </div>
+                        </div>
+                        <div class="col-md-3">
+                            <div class="text-center">
+                                <h6 class="text-muted">总列数</h6>
+                                <span class="h5" id="total-columns">-</span>
+                            </div>
+                        </div>
+                        <div class="col-md-3">
+                            <div class="text-center">
+                                <h6 class="text-muted">空行数</h6>
+                                <span class="h5" id="empty-rows">-</span>
+                            </div>
+                        </div>
+                        <div class="col-md-3">
+                            <div class="text-center">
+                                <h6 class="text-muted">工作表</h6>
+                                <select class="form-select form-select-sm" id="sheet-selector">
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 验证结果 -->
+                    <div id="validation-result" class="mb-3"></div>
+
+                    <!-- 数据表格 -->
+                    <div class="table-responsive">
+                        <table class="table table-sm table-bordered" id="preview-table">
+                            <thead class="table-dark">
+                            </thead>
+                            <tbody>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 导入确认区域 -->
+            <div class="card" id="import-section" style="display: none;">
+                <div class="card-header">
+                    <h5>✅ 确认导入</h5>
+                </div>
+                <div class="card-body">
+                    <div class="alert alert-warning">
+                        <strong>注意：</strong> 导入操作将向数据库添加新记录。请确认数据无误后再执行导入。
+                    </div>
+                    <button type="button" class="btn btn-success btn-lg" onclick="executeImport()">
+                        <i class="fas fa-download"></i> 确认导入数据
+                    </button>
+                    <button type="button" class="btn btn-secondary ms-2" onclick="resetImport()">
+                        重新选择文件
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 进度提示模态框 -->
+<div class="modal fade" id="progressModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-body text-center">
+                <div class="spinner-border text-primary mb-3" role="status">
+                    <span class="visually-hidden">Loading...</span>
+                </div>
+                <h5 id="progress-message">正在处理...</h5>
+                <p class="text-muted mb-0">请耐心等待，不要关闭页面</p>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+    .upload-area {
+        transition: all 0.3s ease;
+        cursor: pointer;
+    }
+
+    .upload-area:hover {
+        border-color: #007bff !important;
+        background-color: #f8f9fa;
+    }
+
+    .upload-area.dragover {
+        border-color: #007bff !important;
+        background-color: #e3f2fd;
+    }
+
+    .table th,
+    .table td {
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        max-width: 200px;
+    }
+</style>
+
+<script>
+    let currentFileType = '';
+    let currentFilePath = '';
+    let previewData = null;
+
+    // 选择导入类型
+    function selectImportType(type) {
+        currentFileType = type;
+        document.getElementById('file_type').value = type;
+
+        // 显示上传区域
+        document.getElementById('upload-section').style.display = 'block';
+
+        // 设置标题
+        const titles = {
+            'course_plan': '📚 上传排课计划Excel文件',
+            'student_enrollment': '👥 上传学员报名Excel文件'
+        };
+        document.getElementById('upload-title').textContent = titles[type];
+
+        // 显示/隐藏模板名称输入
+        const templateSection = document.getElementById('template-name-section');
+        if (type === 'course_plan') {
+            templateSection.style.display = 'block';
+        } else {
+            templateSection.style.display = 'none';
+        }
+
+        // 滚动到上传区域
+        document.getElementById('upload-section').scrollIntoView({ behavior: 'smooth' });
+    }
+
+    // 文件拖拽处理
+    const dropZone = document.getElementById('dropZone');
+    const fileInput = document.getElementById('fileInput');
+
+    dropZone.addEventListener('dragover', (e) => {
+        e.preventDefault();
+        dropZone.classList.add('dragover');
+    });
+
+    dropZone.addEventListener('dragleave', (e) => {
+        e.preventDefault();
+        dropZone.classList.remove('dragover');
+    });
+
+    dropZone.addEventListener('drop', (e) => {
+        e.preventDefault();
+        dropZone.classList.remove('dragover');
+        const files = e.dataTransfer.files;
+        if (files.length > 0) {
+            fileInput.files = files;
+            handleFileSelect();
+        }
+    });
+
+    // 文件选择处理
+    fileInput.addEventListener('change', handleFileSelect);
+
+    function handleFileSelect() {
+        const file = fileInput.files[0];
+        if (!file) return;
+
+        // 显示文件信息
+        document.getElementById('file-name').textContent = file.name;
+        document.getElementById('file-info').style.display = 'block';
+
+        // 上传文件
+        uploadFile();
+    }
+
+    // 上传文件
+    function uploadFile() {
+        const formData = new FormData();
+        formData.append('file', fileInput.files[0]);
+        formData.append('file_type', currentFileType);
+
+        showProgress('正在上传文件...');
+
+        fetch('/excel/upload', {
+            method: 'POST',
+            body: formData
+        })
+            .then(response => response.json())
+            .then(data => {
+                hideProgress();
+                if (data.success) {
+                    currentFilePath = data.file_path;
+                    previewData = data.preview;
+                    displayPreview(data);
+                } else {
+                    showAlert('error', '上传失败: ' + data.error);
+                }
+            })
+            .catch(error => {
+                hideProgress();
+                showAlert('error', '上传失败: ' + error.message);
+            });
+    }
+
+    // 显示预览
+    function displayPreview(data) {
+        const preview = data.preview;
+        const validation = data.validation;
+
+        // 显示预览区域
+        document.getElementById('preview-section').style.display = 'block';
+
+        // 填充统计信息
+        document.getElementById('total-rows').textContent = preview.total_rows;
+        document.getElementById('total-columns').textContent = preview.total_columns;
+        document.getElementById('empty-rows').textContent = preview.has_empty_rows;
+
+        // 填充工作表选择器
+        const sheetSelector = document.getElementById('sheet-selector');
+        sheetSelector.innerHTML = '';
+        preview.sheet_names.forEach(name => {
+            const option = document.createElement('option');
+            option.value = name;
+            option.textContent = name;
+            sheetSelector.appendChild(option);
+        });
+
+        // 显示验证结果
+        displayValidationResult(validation);
+
+        // 显示数据表格
+        displayDataTable(preview.columns, preview.preview_data);
+
+        // 如果验证通过，显示导入按钮
+        if (validation.success) {
+            document.getElementById('import-section').style.display = 'block';
+        }
+
+        // 滚动到预览区域
+        document.getElementById('preview-section').scrollIntoView({ behavior: 'smooth' });
+    }
+
+    // 显示验证结果
+    function displayValidationResult(validation) {
+        const container = document.getElementById('validation-result');
+
+        if (validation.success) {
+            container.innerHTML = `
+            <div class="alert alert-success">
+                <i class="fas fa-check-circle"></i> 
+                <strong>验证通过</strong> - 文件结构正确，可以导入数据
+            </div>
+        `;
+        } else {
+            let html = '<div class="alert alert-danger">';
+            html += '<i class="fas fa-exclamation-triangle"></i> <strong>验证失败</strong><br>';
+
+            if (validation.missing_columns && validation.missing_columns.length > 0) {
+                html += '<strong>缺少必需列：</strong> ' + validation.missing_columns.join(', ') + '<br>';
+            }
+
+            if (validation.error) {
+                html += '<strong>错误：</strong> ' + validation.error;
+            }
+
+            html += '</div>';
+            container.innerHTML = html;
+        }
+    }
+
+    // 显示数据表格
+    function displayDataTable(columns, data) {
+        const table = document.getElementById('preview-table');
+
+        // 清空表格
+        table.querySelector('thead').innerHTML = '';
+        table.querySelector('tbody').innerHTML = '';
+
+        // 创建表头
+        const headerRow = document.createElement('tr');
+        columns.forEach(col => {
+            const th = document.createElement('th');
+            th.textContent = col;
+            headerRow.appendChild(th);
+        });
+        table.querySelector('thead').appendChild(headerRow);
+
+        // 创建数据行
+        const tbody = table.querySelector('tbody');
+        data.forEach(row => {
+            const tr = document.createElement('tr');
+            columns.forEach(col => {
+                const td = document.createElement('td');
+                td.textContent = row[col] || '';
+                td.title = row[col] || '';  // 显示完整内容的提示
+                tr.appendChild(td);
+            });
+            tbody.appendChild(tr);
+        });
+    }
+
+    // 执行导入
+    function executeImport() {
+        if (!currentFilePath) {
+            showAlert('error', '没有文件可导入');
+            return;
+        }
+
+        const templateName = document.getElementById('template_name').value;
+
+        showProgress('正在导入数据...');
+
+        fetch('/excel/import_data', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({
+                file_path: currentFilePath,
+                file_type: currentFileType,
+                template_name: templateName
+            })
+        })
+            .then(response => response.json())
+            .then(data => {
+                hideProgress();
+                if (data.success) {
+                    showAlert('success', data.message);
+                    setTimeout(() => {
+                        window.location.reload();
+                    }, 2000);
+                } else {
+                    showAlert('error', '导入失败: ' + data.error);
+                }
+            })
+            .catch(error => {
+                hideProgress();
+                showAlert('error', '导入失败: ' + error.message);
+            });
+    }
+
+    // 重置导入
+    function resetImport() {
+        location.reload();
+    }
+
+    // 刷新预览
+    function refreshPreview() {
+        if (currentFilePath) {
+            uploadFile();
+        }
+    }
+
+    // 显示进度提示
+    function showProgress(message) {
+        document.getElementById('progress-message').textContent = message;
+        const modal = new bootstrap.Modal(document.getElementById('progressModal'));
+        modal.show();
+    }
+
+    // 隐藏进度提示
+    function hideProgress() {
+        const modal = bootstrap.Modal.getInstance(document.getElementById('progressModal'));
+        if (modal) {
+            modal.hide();
+        }
+    }
+
+    // 显示警告信息
+    function showAlert(type, message) {
+        // 创建警告框
+        const alertDiv = document.createElement('div');
+        alertDiv.className = `alert alert-${type === 'error' ? 'danger' : type} alert-dismissible fade show`;
+        alertDiv.innerHTML = `
+        ${message}
+        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    `;
+
+        // 插入到页面顶部
+        const container = document.querySelector('.container');
+        container.insertBefore(alertDiv, container.firstChild);
+
+        // 3秒后自动消失
+        setTimeout(() => {
+            alertDiv.remove();
+        }, 3000);
+    }
+</script>
+{% endblock %}

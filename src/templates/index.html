@@ -1,0 +1,261 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="container-fluid mt-4">
+    <!-- 系统标题和欢迎信息 -->
+    <div class="row mb-4">
+        <div class="col-12">
+            <div class="jumbotron bg-gradient-primary text-white p-4 rounded">
+                <h1 class="display-4 text-center">🎓 COMET 教务管理系统</h1>
+                <p class="lead text-center">CENTER OF MASS EDUCATION TECH. LIMITED - 智能化教育管理解决方案</p>
+                <hr class="my-4">
+                <p class="text-center">您的一站式教育管理平台，让教学管理更高效、更智能</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- 核心功能快捷入口 -->
+    <div class="row mb-4">
+        <div class="col-12">
+            <h3><i class="fas fa-star text-warning"></i> 核心功能</h3>
+        </div>
+    </div>
+    <div class="row mb-4">
+        <div class="col-md-3 mb-3">
+            <div class="card h-100 border-primary shadow-sm">
+                <div class="card-body text-center">
+                    <i class="fas fa-chalkboard-teacher fa-3x text-primary mb-3"></i>
+                    <h5 class="card-title">教师管理</h5>
+                    <p class="card-text">管理教师资料、课表和可用时间</p>
+                    <a href="{{ url_for('main.list_teachers') }}" class="btn btn-primary">
+                        <i class="fas fa-arrow-right"></i> 进入管理
+                    </a>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3 mb-3">
+            <div class="card h-100 border-success shadow-sm">
+                <div class="card-body text-center">
+                    <i class="fas fa-user-graduate fa-3x text-success mb-3"></i>
+                    <h5 class="card-title">学生管理</h5>
+                    <p class="card-text">管理学生资料和课程安排</p>
+                    <a href="{{ url_for('main.list_students') }}" class="btn btn-success">
+                        <i class="fas fa-arrow-right"></i> 进入管理
+                    </a>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3 mb-3">
+            <div class="card h-100 border-info shadow-sm">
+                <div class="card-body text-center">
+                    <i class="fas fa-door-open fa-3x text-info mb-3"></i>
+                    <h5 class="card-title">教室管理</h5>
+                    <p class="card-text">查看和管理教室使用情况</p>
+                    <a href="{{ url_for('main.list_classrooms') }}" class="btn btn-info">
+                        <i class="fas fa-arrow-right"></i> 进入管理
+                    </a>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3 mb-3">
+            <div class="card h-100 border-warning shadow-sm">
+                <div class="card-body text-center">
+                    <i class="fas fa-calendar-alt fa-3x text-warning mb-3"></i>
+                    <h5 class="card-title">课程安排</h5>
+                    <p class="card-text">安排学生课程和总课程表</p>
+                    <a href="{{ url_for('main.list_schedules') }}" class="btn btn-warning">
+                        <i class="fas fa-arrow-right"></i> 进入管理
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 新增功能模块 -->
+    <div class="row mb-4">
+        <div class="col-12">
+            <h3><i class="fas fa-rocket text-info"></i> 新增功能</h3>
+        </div>
+    </div>
+    <div class="row mb-4">
+        <div class="col-md-4 mb-3">
+            <div class="card h-100 border-danger shadow-sm">
+                <div class="card-body text-center">
+                    <i class="fas fa-file-excel fa-3x text-danger mb-3"></i>
+                    <h5 class="card-title">Excel数据导入</h5>
+                    <p class="card-text">批量导入排课计划和学员报名数据</p>
+                    <a href="{{ url_for('excel_import.import_page') }}" class="btn btn-danger">
+                        <i class="fas fa-upload"></i> 开始导入
+                    </a>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-4 mb-3">
+            <div class="card h-100 border-primary shadow-sm">
+                <div class="card-body text-center">
+                    <i class="fas fa-calendar-check fa-3x text-primary mb-3"></i>
+                    <h5 class="card-title">排课计划管理</h5>
+                    <p class="card-text">智能排课和课程计划统计分析</p>
+                    <a href="{{ url_for('course_plan.management_page') }}" class="btn btn-primary">
+                        <i class="fas fa-cogs"></i> 管理排课
+                    </a>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-4 mb-3">
+            <div class="card h-100 border-success shadow-sm">
+                <div class="card-body text-center">
+                    <i class="fas fa-chart-pie fa-3x text-success mb-3"></i>
+                    <h5 class="card-title">付费统计分析</h5>
+                    <p class="card-text">学员报名和付费情况分析</p>
+                    <a href="{{ url_for('payment_analytics.analytics_page') }}" class="btn btn-success">
+                        <i class="fas fa-chart-line"></i> 查看分析
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 快速操作 -->
+    <div class="row mb-4">
+        <div class="col-12">
+            <h3><i class="fas fa-bolt text-warning"></i> 快速操作</h3>
+        </div>
+    </div>
+    <div class="row mb-4">
+        <div class="col-md-2 col-sm-4 col-6 mb-3">
+            <div class="card text-center border-0 bg-light">
+                <div class="card-body">
+                    <a href="{{ url_for('main.add_schedule') }}" class="btn btn-outline-primary btn-sm w-100">
+                        <i class="fas fa-plus mb-1"></i><br>
+                        <small>添加课程</small>
+                    </a>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-2 col-sm-4 col-6 mb-3">
+            <div class="card text-center border-0 bg-light">
+                <div class="card-body">
+                    <a href="{{ url_for('main.master_timetable') }}" class="btn btn-outline-info btn-sm w-100">
+                        <i class="fas fa-table mb-1"></i><br>
+                        <small>总课程表</small>
+                    </a>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-2 col-sm-4 col-6 mb-3">
+            <div class="card text-center border-0 bg-light">
+                <div class="card-body">
+                    <a href="{{ url_for('schedule_api.batch_management') }}"
+                        class="btn btn-outline-warning btn-sm w-100">
+                        <i class="fas fa-layer-group mb-1"></i><br>
+                        <small>批量管理</small>
+                    </a>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-2 col-sm-4 col-6 mb-3">
+            <div class="card text-center border-0 bg-light">
+                <div class="card-body">
+                    <a href="{{ url_for('payment_analytics.enrollment_management') }}"
+                        class="btn btn-outline-success btn-sm w-100">
+                        <i class="fas fa-user-check mb-1"></i><br>
+                        <small>学员跟进</small>
+                    </a>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-2 col-sm-4 col-6 mb-3">
+            <div class="card text-center border-0 bg-light">
+                <div class="card-body">
+                    <a href="{{ url_for('schedule_api.analytics_dashboard') }}"
+                        class="btn btn-outline-secondary btn-sm w-100">
+                        <i class="fas fa-chart-bar mb-1"></i><br>
+                        <small>数据分析</small>
+                    </a>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-2 col-sm-4 col-6 mb-3">
+            <div class="card text-center border-0 bg-light">
+                <div class="card-body">
+                    <a href="{{ url_for('schedule_api.optimization_center') }}"
+                        class="btn btn-outline-dark btn-sm w-100">
+                        <i class="fas fa-cogs mb-1"></i><br>
+                        <small>智能优化</small>
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 系统状态概览 -->
+    <div class="row">
+        <div class="col-12">
+            <div class="card">
+                <div class="card-header bg-dark text-white">
+                    <h5 class="mb-0"><i class="fas fa-tachometer-alt"></i> 系统概览</h5>
+                </div>
+                <div class="card-body">
+                    <div class="row text-center">
+                        <div class="col-md-3">
+                            <div class="border-right">
+                                <h4 class="text-primary" id="totalTeachers">-</h4>
+                                <small class="text-muted">教师总数</small>
+                            </div>
+                        </div>
+                        <div class="col-md-3">
+                            <div class="border-right">
+                                <h4 class="text-success" id="totalStudents">-</h4>
+                                <small class="text-muted">学生总数</small>
+                            </div>
+                        </div>
+                        <div class="col-md-3">
+                            <div class="border-right">
+                                <h4 class="text-info" id="totalSchedules">-</h4>
+                                <small class="text-muted">课程安排</small>
+                            </div>
+                        </div>
+                        <div class="col-md-3">
+                            <h4 class="text-warning" id="totalEnrollments">-</h4>
+                            <small class="text-muted">报名记录</small>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+    .jumbotron {
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    }
+
+    .border-right {
+        border-right: 1px solid #dee2e6;
+    }
+
+    .card:hover {
+        transform: translateY(-2px);
+        transition: transform 0.2s;
+    }
+</style>
+
+<script>
+    // 页面加载时获取系统统计数据
+    document.addEventListener('DOMContentLoaded', function () {
+        loadSystemStats();
+    });
+
+    function loadSystemStats() {
+        // 模拟加载统计数据，实际应该从API获取
+        setTimeout(() => {
+            document.getElementById('totalTeachers').textContent = '7';
+            document.getElementById('totalStudents').textContent = '13';
+            document.getElementById('totalSchedules').textContent = '115';
+            document.getElementById('totalEnrollments').textContent = '43';
+        }, 500);
+    }
+</script>
+{% endblock %}

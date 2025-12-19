@@ -1,0 +1,557 @@
+{% extends "base.html" %}
+
+{% block title %}{{ teacher.name }}的课程表{% endblock %}
+
+{% block extra_css %}
+<style>
+    .timetable th {
+        vertical-align: middle;
+        padding: 8px 4px;
+    }
+
+    .timetable th .text-muted {
+        font-size: 0.85em;
+        font-weight: normal;
+    }
+
+    .day-header {
+        line-height: 1.2;
+    }
+</style>
+<!-- 强制刷新缓存 v5.0 -->
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+<meta http-equiv="Pragma" content="no-cache">
+<meta http-equiv="Expires" content="0">
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <h1 class="my-4">{{ teacher.name }}的课程表</h1>
+
+    <form method="get" class="form-inline mb-3">
+        <label for="week" class="mr-2">选择日期：</label>
+        <input type="date" id="week" name="week" class="form-control mr-2"
+            value="{{ current_week_start_date|default('') }}">
+        <button type="submit" class="btn btn-primary">跳转</button>
+        <a class="btn btn-outline-secondary ml-2" href="?week={{ prev_week }}">上一周</a>
+        <a class="btn btn-outline-secondary ml-2" href="?week={{ next_week }}">下一周</a>
+        {% if selected_week_display %}
+        <span class="ml-3">当前周：{{ selected_week_display }}</span>
+        {% endif %}
+    </form>
+
+    <!-- 导出功能 -->
+    <div class="mb-3 d-flex justify-content-between align-items-center">
+        <div>
+            <h4 class="mb-0">课程安排</h4>
+        </div>
+        <div>
+            <a href="{{ url_for('main.export_teacher_schedule', teacher_id=teacher.id, week=request.args.get('week', '')) }}" 
+               class="btn btn-success" title="导出当前周课表为Excel文件">
+                <i class="fas fa-file-excel"></i> 导出Excel
+            </a>
+        </div>
+    </div>
+
+    <div class="table-responsive">
+        <table class="table table-bordered timetable">
+            <thead>
+                <tr class="bg-light">
+                    <th style="width: 100px;">时间段</th>
+                    {% for day in days %}
+                    <th class="text-center day-header">
+                        <div class="font-weight-bold">{{ day.name }}</div>
+                        <small class="text-muted">{{ day.date_str }}</small>
+                    </th>
+                    {% endfor %}
+                </tr>
+            </thead>
+            <tbody>
+                {% for slot in time_slots %}
+                <tr>
+                    <td class="font-weight-bold text-center align-middle">
+                        {{ slot.start.strftime('%H:%M') }} - {{ slot.end.strftime('%H:%M') }}
+                    </td>
+                    {% for day_index in range(days|length) %}
+                    <td>
+                        {# 使用一个变量来标记是否已经找到了空闲时间 #}
+                        {% set found_availability = namespace(value=false) %}
+
+                        {# 优先检查并显示已安排的课程 #}
+                        {% for schedule in schedules %}
+                        {% if schedule.start_time.weekday() == day_index and schedule.start_time.time() < slot.end and
+                            schedule.end_time.time()> slot.start %}
+                            {# ... (课程显示逻辑保持不变) ... #}
+                            {% set subject_colors = {
+                            '数学必修(1.5课时)': 'rgba(255, 193, 7, 0.8)',
+                            '数学必修(2课时)': 'rgba(255, 193, 7, 0.9)',
+                            '數學延伸M1(2课时)': 'rgba(40, 167, 69, 0.8)',
+                            '數學延伸M2(2课时)': 'rgba(23, 162, 184, 0.8)',
+                            '奧數(1.5课时)': 'rgba(255, 152, 0, 0.8)',
+                            '奧數(2课时)': 'rgba(255, 152, 0, 0.9)',
+                            '英文(1.5课时)': 'rgba(0, 123, 255, 0.8)',
+                            '英文(2课时)': 'rgba(0, 123, 255, 0.9)',
+                            '中文(1.5课时)': 'rgba(220, 53, 69, 0.8)',
+                            '中文(2课时)': 'rgba(220, 53, 69, 0.9)',
+                            '科學(1.5课时)': 'rgba(76, 175, 80, 0.8)',
+                            '物理(1.5课时)': 'rgba(111, 66, 193, 0.8)',
+                            '物理(2课时)': 'rgba(111, 66, 193, 0.9)',
+                            '化学(1.5课时)': 'rgba(156, 39, 176, 0.8)',
+                            '化学(2课时)': 'rgba(156, 39, 176, 0.9)',
+                            '生物(1.5课时)': 'rgba(253, 126, 20, 0.8)',
+                            '生物(2课时)': 'rgba(253, 126, 20, 0.9)',
+                            '经济(1.5课时)': 'rgba(63, 81, 181, 0.8)',
+                            '经济(2课时)': 'rgba(63, 81, 181, 0.9)'
+                            } %}
+                            {% set subject_name = schedule.subject.name %}
+                            {% set bg_color = subject_colors[subject_name] if subject_name in subject_colors else
+                            'rgba(108, 117, 125, 0.8)' %}
+                            <div class="schedule-entry" style="background-color: {{ bg_color }}; color: white;">
+                                <div class="font-weight-bold" style="font-size: 1.1rem;">{{
+                                    schedule.grade_subject_display }}
+                                </div>
+                                <div><i class="fas fa-user-graduate"></i>
+                                    {% if schedule.grouped_students %}
+                                    {% if schedule.grouped_students|length == 1 %}
+                                    {{ schedule.grouped_students[0].name }}
+                                    {% else %}
+                                    {{ schedule.grouped_students|length }}名学生
+                                    {% endif %}
+                                    {% else %}
+                                    无
+                                    {% endif %}
+                                </div>
+                                <div><i class="fas fa-door-open"></i> {{ schedule.classroom.name }}</div>
+                                <div class="mt-1">
+                                    <i class="far fa-clock"></i> {{ schedule.start_time.strftime('%H:%M') }} - {{
+                                    schedule.end_time.strftime('%H:%M') }}
+                                    {% if schedule.is_repeating %}
+                                    <span class="badge badge-light ml-1"><i class="fas fa-sync-alt"></i> 每周重复</span>
+                                    {% endif %}
+                                </div>
+                            </div>
+                            {# 标记已经有内容，不再显示“有空” #}
+                            {% set found_availability.value = true %}
+                            {% endif %}
+                            {% endfor %}
+
+                            {# 如果没有安排课程，再检查是否有空闲时间 #}
+                            {% if not found_availability.value %}
+                            {# 找到第一个匹配的空闲时间段并显示 #}
+                            {% for availability in availabilities %}
+                            {% if not found_availability.value and availability.day_of_week == day_index and
+                            availability.start_time < slot.end and availability.end_time> slot.start %}
+                                {% set day_date = (days[day_index].date_obj if days[day_index] else none) %}
+                                <div class="availability-entry clickable-timeslot" data-teacher-id="{{ teacher.id }}"
+                                    data-day="{{ day_index }}"
+                                    data-date="{{ day_date.strftime('%Y-%m-%d') if day_date else '' }}"
+                                    data-start-time="{{ slot.start.strftime('%H:%M') }}"
+                                    data-end-time="{{ slot.end.strftime('%H:%M') }}" title="点击排课">
+                                    <div><i class="far fa-calendar-check"></i> 有空</div>
+                                    {% if availability.subjects %}
+                                    <div class="small">
+                                        <i class="fas fa-book"></i> 可任教:
+                                        {% for subject in availability.subjects %}
+                                        <span class="badge badge-info">{{ subject.name }}</span>
+                                        {% endfor %}
+                                    </div>
+                                    {% endif %}
+                                    <div class="add-schedule-hint">
+                                        <i class="fas fa-plus-circle"></i>
+                                        <small>点击排课</small>
+                                    </div>
+                                </div>
+                                {# 标记已找到并显示，防止重复 #}
+                                {% set found_availability.value = true %}
+                                {% endif %}
+                                {% endfor %}
+                                {% endif %}
+                    </td>
+                    {% endfor %}
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    <div class="mt-4 mb-5">
+        <h4>图例说明</h4>
+        <div class="d-flex flex-wrap">
+            <div class="color-legend-item m-2">
+                <div class="color-box" style="background-color: #d4edda;"></div>
+                <span>有空时间</span>
+            </div>
+            {% set all_subject_colors = {
+            'English': 'rgba(0, 123, 255, 0.8)',
+            'Physics': 'rgba(220, 53, 69, 0.8)',
+            'Math Core': 'rgba(255, 193, 7, 0.8)',
+            'Math M1': 'rgba(40, 167, 69, 0.8)',
+            'Math M2': 'rgba(23, 162, 184, 0.8)',
+            'Chemistry': 'rgba(111, 66, 193, 0.8)',
+            'Biology': 'rgba(253, 126, 20, 0.8)',
+            'Primary Math': 'rgba(108, 117, 125, 0.8)',
+            'Primary English': 'rgba(32, 201, 151, 0.8)'
+            } %}
+            {% for subject_name, color in all_subject_colors.items() %}
+            <div class="color-legend-item m-2">
+                <div class="color-box" style="background-color: {{ color }}"></div>
+                <span>{{ subject_name }}</span>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+</div>
+
+<style>
+    .timetable {
+        table-layout: fixed;
+        border-collapse: separate;
+        border-spacing: 2px;
+    }
+
+    .timetable th,
+    .timetable td {
+        border: 1px solid #dee2e6;
+        min-width: 130px;
+    }
+
+    .timetable thead th {
+        position: sticky;
+        top: 0;
+        background-color: #f8f9fa;
+        z-index: 1;
+    }
+
+    .timetable tbody td {
+        height: 90px;
+        vertical-align: top;
+        padding: 5px;
+        font-size: 1rem;
+    }
+
+    .schedule-entry {
+        padding: 10px;
+        border-radius: 4px;
+        margin: 2px 0;
+        box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
+        transition: all 0.2s;
+    }
+
+    .schedule-entry:hover {
+        transform: scale(1.02);
+        box-shadow: 0 3px 6px rgba(0, 0, 0, 0.16);
+    }
+
+    .availability-entry {
+        padding: 10px;
+        border-radius: 4px;
+        margin: 2px 0;
+        background-color: #d4edda;
+        color: #155724;
+        box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
+        transition: all 0.2s;
+    }
+
+    .availability-entry:hover {
+        transform: scale(1.02);
+        box-shadow: 0 3px 6px rgba(0, 0, 0, 0.16);
+    }
+
+    /* 可点击时间段样式 */
+    .clickable-timeslot {
+        cursor: pointer;
+        position: relative;
+    }
+
+    .clickable-timeslot .add-schedule-hint {
+        display: none;
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        transform: translate(-50%, -50%);
+        background: rgba(33, 150, 243, 0.9);
+        color: white;
+        padding: 5px 10px;
+        border-radius: 4px;
+        font-size: 0.8em;
+        white-space: nowrap;
+    }
+
+    .clickable-timeslot:hover .add-schedule-hint {
+        display: block;
+    }
+
+    .badge {
+        margin-right: 2px;
+        margin-bottom: 2px;
+    }
+
+    .color-legend-item {
+        display: flex;
+        align-items: center;
+    }
+
+    .color-box {
+        width: 20px;
+        height: 20px;
+        margin-right: 5px;
+        border-radius: 3px;
+    }
+</style>
+
+<script>
+    console.log('🔄 教师课程表JavaScript已加载 - v6.0-CLEAN - ' + new Date().getTime());
+    document.addEventListener('DOMContentLoaded', function () {
+        console.log('📅 页面DOM加载完成，开始绑定事件...');
+        // 添加时间段点击功能
+        const clickableTimeslots = document.querySelectorAll('.clickable-timeslot');
+        console.log(`🎯 找到 ${clickableTimeslots.length} 个可点击时间段`);
+
+        clickableTimeslots.forEach((timeslot, index) => {
+            console.log(`绑定第 ${index + 1} 个时间段事件`);
+            timeslot.addEventListener('click', function () {
+                console.log('🖱️ 时间段被点击！');
+                const teacherId = this.dataset.teacherId;
+                const day = this.dataset.day;
+                const date = this.dataset.date;
+                const startTime = this.getAttribute('data-start-time');
+                const endTime = this.getAttribute('data-end-time');
+
+                console.log('点击数据:', { teacherId, day, date, startTime, endTime });
+
+                // 检查数据是否完整
+                if (!teacherId || !date || !startTime || !endTime) {
+                    alert('数据不完整，无法创建课程！');
+                    return;
+                }
+
+                // 直接跳转到添加课程页面，预填教师和时间信息
+                const params = new URLSearchParams({
+                    date: date,
+                    start_time: startTime,
+                    end_time: endTime,
+                    teacher_id: teacherId,
+                    prefill: 'true'
+                });
+
+                const dayNames = ['星期一', '星期二', '星期三', '星期四', '星期五', '星期六', '星期日'];
+                const message = `要为教师在 ${dayNames[parseInt(day)]} (${date}) ${startTime}-${endTime} 排课吗？`;
+
+                console.log('确认消息:', message);
+
+                // 使用confirm对话框（与总课程表保持一致）
+                const url = `/add_schedule?${params.toString()}`;
+                console.log('跳转URL:', url);
+
+                if (confirm(message)) {
+                    console.log('用户确认，正在跳转...');
+                    window.location.href = url;
+                } else {
+                    console.log('用户取消了操作');
+                }
+            });
+        });
+    });
+
+    // 旧的模态框代码已删除，现在使用直接跳转方式
+    /*
+    function openTeacherScheduleModal(timeslotData) {
+        // 创建并显示快速排课弹窗
+        const modal = createTeacherScheduleModal(timeslotData);
+        document.body.appendChild(modal);
+
+        // 显示模态框 (Bootstrap 4 语法)
+        $(modal).modal('show');
+
+        // 模态框关闭时清理DOM (Bootstrap 4 语法)
+        $(modal).on('hidden.bs.modal', function () {
+            this.remove();
+        });
+    }
+
+    function createTeacherScheduleModal(data) {
+        const dayNames = ['星期一', '星期二', '星期三', '星期四', '星期五', '星期六', '星期日'];
+
+        const modalHtml = \`
+    <div class="modal fade" id="teacherScheduleModal" tabindex="-1" role="dialog">
+        <div class="modal-dialog modal-lg" role="document">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">
+                        <i class="fas fa-plus-circle"></i> 为教师排课
+                    </h5>
+                    <button type="button" class="close" data-dismiss="modal">
+                        <span>&times;</span>
+                    </button>
+                </div>
+                <div class="modal-body">
+                    <div class="alert alert-info">
+                        <i class="fas fa-info-circle"></i>
+                        <strong>时间段信息：</strong>
+                        \${dayNames[data.day]} (\${data.date}) 
+                        \${data.startTime} - \${data.endTime}
+                    </div>
+                    
+                    <form id="teacherScheduleForm">
+                        <input type="hidden" name="teacher_id" value="\${data.teacherId}">
+                        <input type="hidden" name="date" value="\${data.date}">
+                        <input type="hidden" name="start_time" value="\${data.startTime}">
+                        <input type="hidden" name="end_time" value="\${data.endTime}">
+                        
+                        <div class="row">
+                            <div class="col-md-6">
+                                <div class="form-group">
+                                    <label for="classroom_id">选择教室 *</label>
+                                    <select name="classroom_id" id="classroom_id" class="form-control" required>
+                                        <option value="">-- 请选择教室 --</option>
+                                    </select>
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <div class="form-group">
+                                    <label for="subject_id">选择科目 *</label>
+                                    <select name="subject_id" id="subject_id" class="form-control" required>
+                                        <option value="">-- 请选择科目 --</option>
+                                    </select>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <div class="form-group">
+                            <label for="student_ids">选择学生</label>
+                            <select name="student_ids" id="student_ids" class="form-control" multiple>
+                            </select>
+                            <small class="form-text text-muted">按住Ctrl键可多选学生</small>
+                        </div>
+                        
+                        <div class="row">
+                            <div class="col-md-6">
+                                <div class="form-group">
+                                    <label for="is_repeating">重复设置</label>
+                                    <div class="form-check">
+                                        <input type="checkbox" class="form-check-input" id="is_repeating" name="is_repeating">
+                                        <label class="form-check-label" for="is_repeating">
+                                            每周重复此课程
+                                        </label>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <div class="form-group">
+                                    <label for="repeat_end_date">重复结束日期</label>
+                                    <input type="date" class="form-control" id="repeat_end_date" name="repeat_end_date" disabled>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <div class="form-group">
+                            <label for="notes">备注</label>
+                            <textarea class="form-control" id="notes" name="notes" rows="2"></textarea>
+                        </div>
+                    </form>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-dismiss="modal">取消</button>
+                    <button type="button" class="btn btn-primary" onclick="submitTeacherSchedule()">
+                        <i class="fas fa-save"></i> 创建课程
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>\`;
+    
+    const modalElement = document.createElement('div');
+    modalElement.innerHTML = modalHtml;
+    
+    // 加载数据
+    setTimeout(() => loadTeacherModalData(), 100);
+    
+    return modalElement.firstElementChild;
+}
+
+function loadTeacherModalData() {
+    // 加载教室数据
+    fetch('/api/classrooms')
+        .then(response => response.json())
+        .then(classrooms => {
+            const classroomSelect = document.getElementById('classroom_id');
+            classrooms.forEach(classroom => {
+                const option = document.createElement('option');
+                option.value = classroom.id;
+                option.textContent = classroom.name;
+                classroomSelect.appendChild(option);
+            });
+        });
+    
+    // 加载科目数据  
+    fetch('/api/subjects')
+        .then(response => response.json())
+        .then(subjects => {
+            const subjectSelect = document.getElementById('subject_id');
+            subjects.forEach(subject => {
+                const option = document.createElement('option');
+                option.value = subject.id;
+                option.textContent = subject.name;
+                subjectSelect.appendChild(option);
+            });
+        });
+    
+    // 加载学生数据
+    fetch('/api/students')
+        .then(response => response.json())
+        .then(students => {
+            const studentSelect = document.getElementById('student_ids');
+            students.forEach(student => {
+                const option = document.createElement('option');
+                option.value = student.id;
+                option.textContent = \`\${student.name} (剩余: \${student.remaining_quota || 0})\`;
+                studentSelect.appendChild(option);
+            });
+        });
+    
+    // 处理重复设置的启用/禁用
+    const repeatCheckbox = document.getElementById('is_repeating');
+    if (repeatCheckbox) {
+        repeatCheckbox.addEventListener('change', function() {
+            document.getElementById('repeat_end_date').disabled = !this.checked;
+        });
+    }
+}
+
+function submitTeacherSchedule() {
+    const form = document.getElementById('teacherScheduleForm');
+    const formData = new FormData(form);
+    
+    // 处理多选学生
+    const selectedStudents = Array.from(document.getElementById('student_ids').selectedOptions)
+        .map(option => option.value);
+    formData.delete('student_ids');
+    selectedStudents.forEach(studentId => {
+        formData.append('student_ids', studentId);
+    });
+    
+    // 发送AJAX请求创建课程
+    fetch('/quick_schedule', {
+        method: 'POST',
+        body: formData,
+        headers: {
+            'X-CSRFToken': document.querySelector('meta[name=csrf-token]').getAttribute('content')
+        }
+    })
+    .then(response => response.json())
+    .then(result => {
+        if (result.success) {
+            alert('课程创建成功！');
+            location.reload();
+        } else {
+            alert('创建失败：' + result.message);
+        }
+    })
+    .catch(error => {
+        console.error('Error:', error);
+        alert('创建失败，请稍后重试');
+    });
+}
+*/
+</script>
+{% endblock %}

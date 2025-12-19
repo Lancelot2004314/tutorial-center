@@ -1,0 +1,51 @@
+# 阿里云环境配置文件模板
+# 复制此文件为 .env 并填入实际值
+
+# ====================
+# 数据库配置 (阿里云RDS)
+# ====================
+DB_HOST=rm-xxxxxx.mysql.rds.aliyuncs.com
+DB_PORT=3306
+DB_NAME=tutorial_center
+DB_USER=tutorial_user
+DB_PASSWORD=your_mysql_password_here
+
+# 或者直接设置完整的数据库URL
+# DATABASE_URL=mysql+pymysql://user:password@host:port/database
+
+# ====================
+# 应用配置
+# ====================
+FLASK_ENV=production
+SECRET_KEY=your-production-secret-key-change-this-very-long-and-secure
+
+# 管理员配置
+ADMIN_PASSWORD=Lancelot
+
+# ====================
+# 阿里云OSS配置 (可选，用于文件存储)
+# ====================
+OSS_ACCESS_KEY_ID=your_oss_access_key_id
+OSS_ACCESS_KEY_SECRET=your_oss_access_key_secret
+OSS_BUCKET_NAME=your-bucket-name
+OSS_ENDPOINT=oss-cn-hangzhou.aliyuncs.com
+
+# ====================
+# 日志配置
+# ====================
+LOG_LEVEL=INFO
+LOG_FILE=/var/log/tutorial_center/app.log
+
+# ====================
+# CORS配置
+# ====================
+CORS_ALLOWED_ORIGINS=https://your-domain.com,http://localhost:5001
+
+# ====================
+# 其他配置
+# ====================
+# 阿里云服务器IP (用于部署脚本)
+SERVER_IP=112.124.37.52
+
+# 部署相关
+APP_DIR=/root/tutorial_center_system

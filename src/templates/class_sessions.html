@@ -1,0 +1,279 @@
+{% extends "base.html" %}
+
+{% block title %}课程会话管理{% endblock %}
+
+{% block content %}
+<h1 class="my-4">课程会话管理</h1>
+
+<div class="mb-4">
+    <a href="{{ url_for('main.add_class_session') }}" class="btn btn-primary">
+        <i class="fas fa-plus"></i> 添加课程会话
+    </a>
+    <a href="{{ url_for('main.master_timetable') }}" class="btn btn-secondary">
+        <i class="fas fa-calendar"></i> 查看总课表
+    </a>
+</div>
+
+<!-- 过滤器 -->
+<div class="card mb-4">
+    <div class="card-header">
+        <h5 class="mb-0">筛选条件</h5>
+    </div>
+    <div class="card-body">
+        <form method="GET" class="row g-3">
+            <div class="col-md-2">
+                <select name="teacher_id" class="form-select">
+                    <option value="">所有教师</option>
+                    {% for teacher in teachers %}
+                    <option value="{{ teacher.id }}" {% if current_filters.teacher_id==teacher.id %}selected{% endif %}>
+                        {{ teacher.name }}
+                    </option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-md-2">
+                <select name="classroom_id" class="form-select">
+                    <option value="">所有教室</option>
+                    {% for classroom in classrooms %}
+                    <option value="{{ classroom.id }}" {% if current_filters.classroom_id==classroom.id %}selected{%
+                        endif %}>
+                        {{ classroom.name }}
+                    </option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-md-2">
+                <select name="subject_id" class="form-select">
+                    <option value="">所有科目</option>
+                    {% for subject in subjects %}
+                    <option value="{{ subject.id }}" {% if current_filters.subject_id==subject.id %}selected{% endif %}>
+                        {{ subject.name }}
+                    </option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-md-2">
+                <select name="status" class="form-select">
+                    <option value="">所有状态</option>
+                    <option value="pending" {% if current_filters.status=='pending' %}selected{% endif %}>待开始</option>
+                    <option value="in_progress" {% if current_filters.status=='in_progress' %}selected{% endif %}>进行中
+                    </option>
+                    <option value="completed" {% if current_filters.status=='completed' %}selected{% endif %}>已完成
+                    </option>
+                    <option value="cancelled" {% if current_filters.status=='cancelled' %}selected{% endif %}>已取消
+                    </option>
+                </select>
+            </div>
+            <div class="col-md-2">
+                <input type="date" name="start_date" class="form-control" value="{{ current_filters.start_date }}">
+            </div>
+            <div class="col-md-2">
+                <input type="date" name="end_date" class="form-control" value="{{ current_filters.end_date }}">
+            </div>
+            <div class="col-md-12">
+                <button type="submit" class="btn btn-primary">筛选</button>
+                <a href="{{ url_for('main.class_sessions') }}" class="btn btn-secondary">清除筛选</a>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- 会话列表 -->
+<div class="card">
+    <div class="card-header d-flex justify-content-between align-items-center">
+        <h5 class="mb-0">课程会话列表</h5>
+        <small class="text-muted">共 {{ sessions.total }} 个会话</small>
+    </div>
+    <div class="card-body">
+        {% if sessions.items %}
+        <div class="table-responsive">
+            <table class="table table-striped">
+                <thead>
+                    <tr>
+                        <th>时间</th>
+                        <th>教师</th>
+                        <th>教室</th>
+                        <th>科目</th>
+                        <th>学生</th>
+                        <th>状态</th>
+                        <th>操作</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for session in sessions.items %}
+                    <tr>
+                        <td>
+                            <div>
+                                <strong>{{ session.start_time.strftime('%m-%d %H:%M') }}</strong>
+                                <br>
+                                <small class="text-muted">{{ session.start_time.strftime('%Y年%m月%d日') }}</small>
+                            </div>
+                            <small>{{ session.duration_display }}</small>
+                        </td>
+                        <td>
+                            {% if session.teacher %}
+                            {{ session.teacher.name }}
+                            {% else %}
+                            <span class="text-muted">未分配</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            {% if session.classroom %}
+                            {{ session.classroom.name }}
+                            {% else %}
+                            <span class="text-muted">未分配</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            {% if session.subject %}
+                            {{ session.subject.name }}
+                            {% else %}
+                            <span class="text-muted">未设置</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            {% if session.students %}
+                            <div>
+                                <strong>{{ session.students|length }}/{{ session.max_students }} 人</strong>
+                                <br>
+                                <small>
+                                    {% for student in session.students[:3] %}
+                                    {{ student.name }}{% if not loop.last %}, {% endif %}
+                                    {% endfor %}
+                                    {% if session.students|length > 3 %}
+                                    <span class="text-muted">等{{ session.students|length }}人</span>
+                                    {% endif %}
+                                </small>
+                            </div>
+                            {% else %}
+                            <span class="text-muted">无学生</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            <span class="badge
+                                {% if session.status == 'pending' %}badge-secondary
+                                {% elif session.status == 'in_progress' %}badge-primary
+                                {% elif session.status == 'completed' %}badge-success
+                                {% elif session.status == 'cancelled' %}badge-danger
+                                {% else %}badge-light{% endif %}">
+                                {% if session.status == 'pending' %}待开始
+                                {% elif session.status == 'in_progress' %}进行中
+                                {% elif session.status == 'completed' %}已完成
+                                {% elif session.status == 'cancelled' %}已取消
+                                {% else %}{{ session.status }}{% endif %}
+                            </span>
+                            {% if session.is_repeating %}
+                            <br><small class="text-info"><i class="fas fa-repeat"></i> 重复课程</small>
+                            {% endif %}
+                        </td>
+                        <td>
+                            <div class="btn-group" role="group">
+                                <button class="btn btn-sm btn-outline-primary" onclick="viewSession({{ session.id }})">
+                                    <i class="fas fa-eye"></i>
+                                </button>
+                                <button class="btn btn-sm btn-outline-secondary"
+                                    onclick="editSession({{ session.id }})">
+                                    <i class="fas fa-edit"></i>
+                                </button>
+                                <button class="btn btn-sm btn-outline-danger" onclick="deleteSession({{ session.id }})">
+                                    <i class="fas fa-trash"></i>
+                                </button>
+                            </div>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+        <!-- 分页 -->
+        {% if sessions.pages > 1 %}
+        <nav aria-label="分页导航">
+            <ul class="pagination justify-content-center">
+                {% if sessions.has_prev %}
+                <li class="page-item">
+                    <a class="page-link"
+                        href="{{ url_for('main.class_sessions', page=sessions.prev_num, **current_filters) }}">上一页</a>
+                </li>
+                {% else %}
+                <li class="page-item disabled">
+                    <span class="page-link">上一页</span>
+                </li>
+                {% endif %}
+
+                {% for page_num in sessions.iter_pages() %}
+                {% if page_num %}
+                <li class="page-item {% if page_num == sessions.page %}active{% endif %}">
+                    <a class="page-link"
+                        href="{{ url_for('main.class_sessions', page=page_num, **current_filters) }}">{{ page_num }}</a>
+                </li>
+                {% else %}
+                <li class="page-item disabled">
+                    <span class="page-link">...</span>
+                </li>
+                {% endif %}
+                {% endfor %}
+
+                {% if sessions.has_next %}
+                <li class="page-item">
+                    <a class="page-link"
+                        href="{{ url_for('main.class_sessions', page=sessions.next_num, **current_filters) }}">下一页</a>
+                </li>
+                {% else %}
+                <li class="page-item disabled">
+                    <span class="page-link">下一页</span>
+                </li>
+                {% endif %}
+            </ul>
+        </nav>
+        {% endif %}
+
+        {% else %}
+        <div class="text-center py-5">
+            <i class="fas fa-calendar-times fa-3x text-muted mb-3"></i>
+            <h5 class="text-muted">暂无课程会话</h5>
+            <p class="text-muted">点击上方按钮添加第一个课程会话</p>
+        </div>
+        {% endif %}
+    </div>
+</div>
+
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    function viewSession(sessionId) {
+        // 实现查看会话详情
+        window.location.href = `/class_session/${sessionId}`;
+    }
+
+    function editSession(sessionId) {
+        // 实现编辑会话
+        window.location.href = `/edit_class_session/${sessionId}`;
+    }
+
+    function deleteSession(sessionId) {
+        if (confirm('确定要删除这个课程会话吗？此操作不可撤销。')) {
+            fetch(`/api/class-session/${sessionId}`, {
+                method: 'DELETE',
+                headers: {
+                    'Content-Type': 'application/json',
+                }
+            })
+                .then(response => response.json())
+                .then(result => {
+                    if (result.success) {
+                        alert('课程会话已删除');
+                        location.reload();
+                    } else {
+                        alert('删除失败：' + result.error);
+                    }
+                })
+                .catch(error => {
+                    console.error('Error:', error);
+                    alert('删除过程中发生错误');
+                });
+        }
+    }
+</script>
+{% endblock %}

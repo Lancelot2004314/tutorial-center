@@ -1,0 +1,664 @@
+{% extends "base.html" %}
+
+{% block title %}付费统计分析{% endblock %}
+
+{% block content %}
+<div class="container-fluid mt-4">
+    <div class="row">
+        <div class="col-12">
+            <div class="d-flex justify-content-between align-items-center mb-4">
+                <h2>💰 学员付费统计分析</h2>
+                <div>
+                    <button type="button" class="btn btn-primary" onclick="exportReport()">
+                        <i class="fas fa-download"></i> 导出报表
+                    </button>
+                    <button type="button" class="btn btn-success"
+                        onclick="location.href='{{ url_for('payment_analytics.enrollment_management') }}'">
+                        <i class="fas fa-users"></i> 学员管理
+                    </button>
+                </div>
+            </div>
+
+            <!-- 核心指标卡片 -->
+            <div class="row mb-4">
+                <div class="col-md-3">
+                    <div class="card bg-primary text-white">
+                        <div class="card-body">
+                            <div class="d-flex justify-content-between">
+                                <div>
+                                    <h5 class="card-title">总报名数</h5>
+                                    <h3 class="mb-0">{{ stats.total_enrollments }}</h3>
+                                </div>
+                                <div class="align-self-center">
+                                    <i class="fas fa-user-graduate fa-2x"></i>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-3">
+                    <div class="card bg-success text-white">
+                        <div class="card-body">
+                            <div class="d-flex justify-content-between">
+                                <div>
+                                    <h5 class="card-title">已收费用</h5>
+                                    <h3 class="mb-0">¥{{ "%.2f"|format(stats.total_amount_paid) }}</h3>
+                                </div>
+                                <div class="align-self-center">
+                                    <i class="fas fa-dollar-sign fa-2x"></i>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-3">
+                    <div class="card bg-warning text-white">
+                        <div class="card-body">
+                            <div class="d-flex justify-content-between">
+                                <div>
+                                    <h5 class="card-title">待收费用</h5>
+                                    <h3 class="mb-0">¥{{ "%.2f"|format(stats.outstanding_amount) }}</h3>
+                                </div>
+                                <div class="align-self-center">
+                                    <i class="fas fa-clock fa-2x"></i>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-3">
+                    <div class="card bg-info text-white">
+                        <div class="card-body">
+                            <div class="d-flex justify-content-between">
+                                <div>
+                                    <h5 class="card-title">收费率</h5>
+                                    <h3 class="mb-0">{{ stats.payment_rate }}%</h3>
+                                </div>
+                                <div class="align-self-center">
+                                    <i class="fas fa-percentage fa-2x"></i>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 分析图表区域 -->
+            <div class="row mb-4">
+                <!-- 报名趋势图 -->
+                <div class="col-md-6">
+                    <div class="card">
+                        <div class="card-header">
+                            <h5><i class="fas fa-chart-line"></i> 报名趋势</h5>
+                        </div>
+                        <div class="card-body">
+                            <canvas id="enrollmentTrendChart" height="300"></canvas>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 报名来源分布 -->
+                <div class="col-md-6">
+                    <div class="card">
+                        <div class="card-header">
+                            <h5><i class="fas fa-pie-chart"></i> 报名来源分布</h5>
+                        </div>
+                        <div class="card-body">
+                            <canvas id="sourceDistributionChart" height="300"></canvas>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="row mb-4">
+                <!-- 科目报名统计 -->
+                <div class="col-md-6">
+                    <div class="card">
+                        <div class="card-header">
+                            <h5><i class="fas fa-book"></i> 科目报名统计</h5>
+                        </div>
+                        <div class="card-body">
+                            <canvas id="subjectEnrollmentChart" height="300"></canvas>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 跟进状态分布 -->
+                <div class="col-md-6">
+                    <div class="card">
+                        <div class="card-header">
+                            <h5><i class="fas fa-tasks"></i> 跟进状态分布</h5>
+                        </div>
+                        <div class="card-body">
+                            <canvas id="followUpStatusChart" height="300"></canvas>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 详细分析标签页 -->
+            <div class="card">
+                <div class="card-header">
+                    <ul class="nav nav-tabs card-header-tabs" id="analysisTab" role="tablist">
+                        <li class="nav-item" role="presentation">
+                            <button class="nav-link active" id="subject-tab" data-bs-toggle="tab"
+                                data-bs-target="#subject-analysis" type="button" role="tab">
+                                <i class="fas fa-book"></i> 科目分析
+                            </button>
+                        </li>
+                        <li class="nav-item" role="presentation">
+                            <button class="nav-link" id="followup-tab" data-bs-toggle="tab"
+                                data-bs-target="#followup-analysis" type="button" role="tab">
+                                <i class="fas fa-user-check"></i> 跟进分析
+                            </button>
+                        </li>
+                        <li class="nav-item" role="presentation">
+                            <button class="nav-link" id="payment-tab" data-bs-toggle="tab"
+                                data-bs-target="#payment-analysis" type="button" role="tab">
+                                <i class="fas fa-money-bill"></i> 付费分析
+                            </button>
+                        </li>
+                    </ul>
+                </div>
+                <div class="card-body">
+                    <div class="tab-content" id="analysisTabContent">
+                        <!-- 科目分析 -->
+                        <div class="tab-pane fade show active" id="subject-analysis" role="tabpanel">
+                            <div id="subjectAnalysisContent">
+                                <div class="text-center">
+                                    <div class="spinner-border" role="status">
+                                        <span class="visually-hidden">Loading...</span>
+                                    </div>
+                                    <p>正在加载科目分析数据...</p>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- 跟进分析 -->
+                        <div class="tab-pane fade" id="followup-analysis" role="tabpanel">
+                            <div id="followupAnalysisContent">
+                                <div class="text-center">
+                                    <div class="spinner-border" role="status">
+                                        <span class="visually-hidden">Loading...</span>
+                                    </div>
+                                    <p>正在加载跟进分析数据...</p>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- 付费分析 -->
+                        <div class="tab-pane fade" id="payment-analysis" role="tabpanel">
+                            <div id="paymentAnalysisContent">
+                                <div class="text-center">
+                                    <div class="spinner-border" role="status">
+                                        <span class="visually-hidden">Loading...</span>
+                                    </div>
+                                    <p>正在加载付费分析数据...</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Chart.js CDN -->
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+<script>
+    // 全局变量存储图表实例
+    let charts = {};
+
+    // 页面加载完成后初始化
+    document.addEventListener('DOMContentLoaded', function () {
+        initializeCharts();
+        loadAnalysisData();
+
+        // 标签页切换事件
+        document.querySelectorAll('[data-bs-toggle="tab"]').forEach(tab => {
+            tab.addEventListener('shown.bs.tab', function (event) {
+                const target = event.target.getAttribute('data-bs-target');
+                if (target === '#subject-analysis') {
+                    loadSubjectAnalysis();
+                } else if (target === '#followup-analysis') {
+                    loadFollowupAnalysis();
+                } else if (target === '#payment-analysis') {
+                    loadPaymentAnalysis();
+                }
+            });
+        });
+    });
+
+    // 初始化基础图表
+    function initializeCharts() {
+        // 报名趋势图
+        const trendCtx = document.getElementById('enrollmentTrendChart').getContext('2d');
+        charts.trendChart = new Chart(trendCtx, {
+            type: 'line',
+            data: {
+                labels: [],
+                datasets: [{
+                    label: '月报名数',
+                    data: [],
+                    borderColor: 'rgb(75, 192, 192)',
+                    backgroundColor: 'rgba(75, 192, 192, 0.1)',
+                    tension: 0.1
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                scales: {
+                    y: {
+                        beginAtZero: true
+                    }
+                }
+            }
+        });
+
+        // 报名来源分布
+        const sourceCtx = document.getElementById('sourceDistributionChart').getContext('2d');
+        charts.sourceChart = new Chart(sourceCtx, {
+            type: 'doughnut',
+            data: {
+                labels: {{ stats.source_distribution | map(attribute = 'source') | list | tojson | safe }},
+    datasets: [{
+        data: {{ stats.source_distribution | map(attribute = 'count') | list | tojson | safe }},
+        backgroundColor: [
+        '#FF6384', '#36A2EB', '#FFCE56', '#4BC0C0', '#9966FF', '#FF9F40'
+    ]
+            }]
+        },
+    options: {
+        responsive: true,
+            maintainAspectRatio: false
+    }
+    });
+
+    // 科目报名统计
+    const subjectCtx = document.getElementById('subjectEnrollmentChart').getContext('2d');
+    charts.subjectChart = new Chart(subjectCtx, {
+        type: 'bar',
+        data: {
+            labels: {{ stats.subject_enrollments | map(attribute = 'subject') | list | tojson | safe }},
+        datasets: [{
+            label: '报名人数',
+            data: {{ stats.subject_enrollments | map(attribute = 'count') | list | tojson | safe }},
+        backgroundColor: 'rgba(54, 162, 235, 0.5)',
+        borderColor: 'rgba(54, 162, 235, 1)',
+        borderWidth: 1
+            }]
+        },
+        options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        scales: {
+            y: {
+                beginAtZero: true
+            }
+        }
+    }
+    });
+
+    // 跟进状态分布
+    const statusCtx = document.getElementById('followUpStatusChart').getContext('2d');
+    charts.statusChart = new Chart(statusCtx, {
+        type: 'pie',
+        data: {
+            labels: {{ stats.follow_up_distribution | map(attribute = 'status') | list | tojson | safe }},
+        datasets: [{
+            data: {{ stats.follow_up_distribution | map(attribute = 'count') | list | tojson | safe }},
+        backgroundColor: [
+            '#FF6384', '#36A2EB', '#FFCE56', '#4BC0C0', '#9966FF'
+        ]
+            }]
+        },
+        options: {
+        responsive: true,
+        maintainAspectRatio: false
+    }
+    });
+}
+
+    // 加载分析数据
+    function loadAnalysisData() {
+        // 加载报名趋势数据
+        fetch('/payment-analytics/api/enrollment-trend')
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    const labels = data.trend_data.map(item => item.month);
+                    const enrollments = data.trend_data.map(item => item.enrollments);
+
+                    charts.trendChart.data.labels = labels;
+                    charts.trendChart.data.datasets[0].data = enrollments;
+                    charts.trendChart.update();
+                }
+            })
+            .catch(error => console.error('加载趋势数据失败:', error));
+    }
+
+    // 加载科目分析
+    function loadSubjectAnalysis() {
+        const content = document.getElementById('subjectAnalysisContent');
+        content.innerHTML = '<div class="text-center"><div class="spinner-border"></div><p>正在加载...</p></div>';
+
+        fetch('/payment-analytics/api/subject-analysis')
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    displaySubjectAnalysis(data.subject_analysis);
+                } else {
+                    content.innerHTML = '<div class="alert alert-danger">加载失败: ' + data.error + '</div>';
+                }
+            })
+            .catch(error => {
+                content.innerHTML = '<div class="alert alert-danger">加载失败: ' + error.message + '</div>';
+            });
+    }
+
+    // 显示科目分析
+    function displaySubjectAnalysis(subjects) {
+        const content = document.getElementById('subjectAnalysisContent');
+
+        let html = '<div class="row">';
+
+        subjects.forEach((subject, index) => {
+            html += `
+            <div class="col-md-6 mb-4">
+                <div class="card h-100">
+                    <div class="card-header bg-primary text-white">
+                        <h6 class="mb-0">${subject.subject} (${subject.total_enrollments}人)</h6>
+                    </div>
+                    <div class="card-body">
+                        <div class="row">
+                            <div class="col-6">
+                                <strong>年级分布:</strong>
+                                <ul class="list-unstyled mt-2">
+        `;
+
+            subject.grade_distribution.forEach(grade => {
+                html += `<li><small>${grade.grade}: ${grade.count}人</small></li>`;
+            });
+
+            html += `
+                                </ul>
+                            </div>
+                            <div class="col-6">
+                                <strong>来源分布:</strong>
+                                <ul class="list-unstyled mt-2">
+        `;
+
+            subject.source_distribution.forEach(source => {
+                html += `<li><small>${source.source}: ${source.count}人</small></li>`;
+            });
+
+            html += `
+                                </ul>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        `;
+        });
+
+        html += '</div>';
+        content.innerHTML = html;
+    }
+
+    // 加载跟进分析
+    function loadFollowupAnalysis() {
+        const content = document.getElementById('followupAnalysisContent');
+        content.innerHTML = '<div class="text-center"><div class="spinner-border"></div><p>正在加载...</p></div>';
+
+        fetch('/payment-analytics/api/follow-up-analysis')
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    displayFollowupAnalysis(data.follow_up_analysis);
+                } else {
+                    content.innerHTML = '<div class="alert alert-danger">加载失败: ' + data.error + '</div>';
+                }
+            })
+            .catch(error => {
+                content.innerHTML = '<div class="alert alert-danger">加载失败: ' + error.message + '</div>';
+            });
+    }
+
+    // 显示跟进分析
+    function displayFollowupAnalysis(analysis) {
+        const content = document.getElementById('followupAnalysisContent');
+
+        let html = `
+        <div class="row mb-4">
+            <div class="col-md-3">
+                <div class="card bg-warning text-white text-center">
+                    <div class="card-body">
+                        <h5>待跟进</h5>
+                        <h3>${analysis.pending_follow_up_count}</h3>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="card bg-info text-white text-center">
+                    <div class="card-body">
+                        <h5>已安排试课</h5>
+                        <h3>${analysis.trial_stats.scheduled}</h3>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="card bg-success text-white text-center">
+                    <div class="card-body">
+                        <h5>已完成试课</h5>
+                        <h3>${analysis.trial_stats.completed}</h3>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="card bg-primary text-white text-center">
+                    <div class="card-body">
+                        <h5>转化率</h5>
+                        <h3>${analysis.conversion_rate}%</h3>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <div class="row">
+            <div class="col-md-8">
+                <div class="card">
+                    <div class="card-header">
+                        <h6>待跟进学员列表</h6>
+                    </div>
+                    <div class="card-body">
+                        <div class="table-responsive">
+                            <table class="table table-sm">
+                                <thead>
+                                    <tr>
+                                        <th>学员姓名</th>
+                                        <th>报名科目</th>
+                                        <th>联系方式</th>
+                                        <th>状态</th>
+                                        <th>下次跟进</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+    `;
+
+        analysis.pending_students.forEach(student => {
+            html += `
+            <tr>
+                <td>${student.name}</td>
+                <td><small>${student.subjects || '未知'}</small></td>
+                <td><small>${student.contact || '未知'}</small></td>
+                <td><span class="badge bg-warning">${student.status || '未知'}</span></td>
+                <td><small>${student.next_follow_up ? new Date(student.next_follow_up).toLocaleDateString() : '未设置'}</small></td>
+            </tr>
+        `;
+        });
+
+        html += `
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-4">
+                <div class="card">
+                    <div class="card-header">
+                        <h6>咨询师表现</h6>
+                    </div>
+                    <div class="card-body">
+                        <div class="table-responsive">
+                            <table class="table table-sm">
+                                <thead>
+                                    <tr>
+                                        <th>咨询师</th>
+                                        <th>总学员</th>
+                                        <th>转化率</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+    `;
+
+        analysis.counselor_performance.forEach(counselor => {
+            html += `
+            <tr>
+                <td>${counselor.counselor}</td>
+                <td>${counselor.total_students}</td>
+                <td>${counselor.performance_rate}%</td>
+            </tr>
+        `;
+        });
+
+        html += `
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    `;
+
+        content.innerHTML = html;
+    }
+
+    // 加载付费分析
+    function loadPaymentAnalysis() {
+        const content = document.getElementById('paymentAnalysisContent');
+        content.innerHTML = '<div class="text-center"><div class="spinner-border"></div><p>正在加载...</p></div>';
+
+        fetch('/payment-analytics/api/payment-analysis')
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    displayPaymentAnalysis(data.payment_analysis);
+                } else {
+                    content.innerHTML = '<div class="alert alert-danger">加载失败: ' + data.error + '</div>';
+                }
+            })
+            .catch(error => {
+                content.innerHTML = '<div class="alert alert-danger">加载失败: ' + error.message + '</div>';
+            });
+    }
+
+    // 显示付费分析
+    function displayPaymentAnalysis(analysis) {
+        const content = document.getElementById('paymentAnalysisContent');
+
+        let html = `
+        <div class="row mb-4">
+            <div class="col-md-4">
+                <div class="card bg-danger text-white text-center">
+                    <div class="card-body">
+                        <h5>逾期记录</h5>
+                        <h3>${analysis.overdue_analysis.count}</h3>
+                        <small>平均逾期 ${analysis.overdue_analysis.average_overdue_days} 天</small>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-4">
+                <div class="card bg-warning text-white text-center">
+                    <div class="card-body">
+                        <h5>逾期金额</h5>
+                        <h3>¥${analysis.overdue_analysis.total_overdue_amount.toFixed(2)}</h3>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-4">
+                <div class="card bg-info text-white text-center">
+                    <div class="card-body">
+                        <h5>收费记录</h5>
+                        <h3>${analysis.basic_stats.total_payments}</h3>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <div class="row">
+            <div class="col-12">
+                <div class="card">
+                    <div class="card-header">
+                        <h6>按科目付费统计</h6>
+                    </div>
+                    <div class="card-body">
+                        <div class="table-responsive">
+                            <table class="table">
+                                <thead>
+                                    <tr>
+                                        <th>科目</th>
+                                        <th>记录数</th>
+                                        <th>应收金额</th>
+                                        <th>实收金额</th>
+                                        <th>未收金额</th>
+                                        <th>收费率</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+    `;
+
+        analysis.subject_payments.forEach(subject => {
+            html += `
+            <tr>
+                <td>${subject.subject}</td>
+                <td>${subject.total_records}</td>
+                <td>¥${subject.total_due.toFixed(2)}</td>
+                <td>¥${subject.total_paid.toFixed(2)}</td>
+                <td>¥${subject.outstanding.toFixed(2)}</td>
+                <td>
+                    <span class="badge bg-${subject.payment_rate >= 80 ? 'success' : subject.payment_rate >= 60 ? 'warning' : 'danger'}">
+                        ${subject.payment_rate}%
+                    </span>
+                </td>
+            </tr>
+        `;
+        });
+
+        html += `
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    `;
+
+        content.innerHTML = html;
+    }
+
+    // 导出报表
+    function exportReport() {
+        alert('报表导出功能开发中...');
+    }
+
+    // 初始加载科目分析
+    loadSubjectAnalysis();
+</script>
+{% endblock %}

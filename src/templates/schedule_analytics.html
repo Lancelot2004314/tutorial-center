@@ -1,0 +1,567 @@
+{% extends "base.html" %}
+
+{% block title %}课程分析仪表板{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <div class="row">
+        <div class="col-12">
+            <h1 class="my-4">课程分析仪表板</h1>
+
+            <!-- 时间范围选择 -->
+            <div class="card mb-4">
+                <div class="card-body">
+                    <div class="row">
+                        <div class="col-md-4">
+                            <div class="form-group">
+                                <label for="startDate">开始日期</label>
+                                <input type="date" id="startDate" class="form-control">
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="form-group">
+                                <label for="endDate">结束日期</label>
+                                <input type="date" id="endDate" class="form-control">
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="form-group">
+                                <label for="groupBy">分组方式</label>
+                                <select id="groupBy" class="form-control">
+                                    <option value="day">按日</option>
+                                    <option value="week">按周</option>
+                                    <option value="month">按月</option>
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+                    <button class="btn btn-primary" onclick="loadAnalytics()">
+                        <i class="fas fa-chart-line"></i> 生成分析报告
+                    </button>
+                </div>
+            </div>
+
+            <!-- 关键指标 -->
+            <div class="row mb-4">
+                <div class="col-md-3">
+                    <div class="card text-white bg-primary">
+                        <div class="card-body">
+                            <div class="d-flex align-items-center">
+                                <div class="flex-grow-1">
+                                    <h5 class="card-title">总课程数</h5>
+                                    <h2 id="totalSchedules">-</h2>
+                                </div>
+                                <div>
+                                    <i class="fas fa-calendar-alt fa-2x"></i>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-3">
+                    <div class="card text-white bg-success">
+                        <div class="card-body">
+                            <div class="d-flex align-items-center">
+                                <div class="flex-grow-1">
+                                    <h5 class="card-title">总课时</h5>
+                                    <h2 id="totalHours">-</h2>
+                                </div>
+                                <div>
+                                    <i class="fas fa-clock fa-2x"></i>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-3">
+                    <div class="card text-white bg-warning">
+                        <div class="card-body">
+                            <div class="d-flex align-items-center">
+                                <div class="flex-grow-1">
+                                    <h5 class="card-title">平均利用率</h5>
+                                    <h2 id="avgUtilization">-</h2>
+                                </div>
+                                <div>
+                                    <i class="fas fa-percentage fa-2x"></i>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-3">
+                    <div class="card text-white bg-info">
+                        <div class="card-body">
+                            <div class="d-flex align-items-center">
+                                <div class="flex-grow-1">
+                                    <h5 class="card-title">活跃教师</h5>
+                                    <h2 id="activeTeachers">-</h2>
+                                </div>
+                                <div>
+                                    <i class="fas fa-chalkboard-teacher fa-2x"></i>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 图表区域 -->
+            <div class="row">
+                <div class="col-md-6">
+                    <div class="card mb-4">
+                        <div class="card-header">
+                            <h5>课程时间分布</h5>
+                        </div>
+                        <div class="card-body">
+                            <canvas id="timelineChart" width="400" height="200"></canvas>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-6">
+                    <div class="card mb-4">
+                        <div class="card-header">
+                            <h5>课程状态分布</h5>
+                        </div>
+                        <div class="card-body">
+                            <canvas id="statusChart" width="400" height="200"></canvas>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="row">
+                <div class="col-md-6">
+                    <div class="card mb-4">
+                        <div class="card-header">
+                            <h5>科目分布</h5>
+                        </div>
+                        <div class="card-body">
+                            <canvas id="subjectChart" width="400" height="200"></canvas>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-6">
+                    <div class="card mb-4">
+                        <div class="card-header">
+                            <h5>教师工作量</h5>
+                        </div>
+                        <div class="card-body">
+                            <canvas id="teacherChart" width="400" height="200"></canvas>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 教室利用率 -->
+            <div class="card mb-4">
+                <div class="card-header">
+                    <h5>教室利用率</h5>
+                </div>
+                <div class="card-body">
+                    <canvas id="classroomChart" width="400" height="200"></canvas>
+                </div>
+            </div>
+
+            <!-- 详细数据表 -->
+            <div class="card">
+                <div class="card-header">
+                    <h5>详细数据</h5>
+                    <div class="float-right">
+                        <button class="btn btn-sm btn-success" onclick="exportData()">
+                            <i class="fas fa-download"></i> 导出数据
+                        </button>
+                    </div>
+                </div>
+                <div class="card-body">
+                    <div class="table-responsive">
+                        <table class="table table-striped" id="detailTable">
+                            <thead>
+                                <tr>
+                                    <th>时间段</th>
+                                    <th>课程数</th>
+                                    <th>总课时</th>
+                                    <th>利用率</th>
+                                </tr>
+                            </thead>
+                            <tbody id="detailTableBody">
+                                <!-- 动态加载 -->
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script>
+    let currentAnalytics = null;
+    let charts = {};
+
+    // 初始化
+    $(document).ready(function () {
+        // 设置默认日期范围（当前月）
+        const now = new Date();
+        const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
+        const endOfMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0);
+
+        document.getElementById('startDate').value = startOfMonth.toISOString().split('T')[0];
+        document.getElementById('endDate').value = endOfMonth.toISOString().split('T')[0];
+
+        loadAnalytics();
+    });
+
+    function loadAnalytics() {
+        const startDate = document.getElementById('startDate').value;
+        const endDate = document.getElementById('endDate').value;
+        const groupBy = document.getElementById('groupBy').value;
+
+        if (!startDate || !endDate) {
+            alert('请选择日期范围');
+            return;
+        }
+
+        fetch(`/api/schedule/analytics?start_date=${startDate}&end_date=${endDate}&group_by=${groupBy}`)
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    currentAnalytics = data.analytics;
+                    displayAnalytics(data.analytics);
+                } else {
+                    alert('加载分析数据失败：' + data.error);
+                }
+            })
+            .catch(error => {
+                console.error('Error:', error);
+                alert('加载分析数据失败');
+            });
+    }
+
+    function displayAnalytics(analytics) {
+        // 更新关键指标
+        document.getElementById('totalSchedules').textContent = analytics.total_schedules;
+        document.getElementById('totalHours').textContent = Math.round(analytics.total_hours) + 'h';
+        document.getElementById('avgUtilization').textContent = '65%'; // 示例数据
+        document.getElementById('activeTeachers').textContent = Object.keys(analytics.by_teacher).length;
+
+        // 创建图表
+        createTimelineChart(analytics.timeline);
+        createStatusChart(analytics.by_status);
+        createSubjectChart(analytics.by_subject);
+        createTeacherChart(analytics.by_teacher);
+        createClassroomChart(analytics.by_classroom);
+
+        // 更新详细数据表
+        updateDetailTable(analytics.timeline);
+    }
+
+    function createTimelineChart(timelineData) {
+        const ctx = document.getElementById('timelineChart').getContext('2d');
+
+        if (charts.timeline) {
+            charts.timeline.destroy();
+        }
+
+        const labels = Object.keys(timelineData).sort();
+        const data = labels.map(label => timelineData[label]);
+
+        charts.timeline = new Chart(ctx, {
+            type: 'line',
+            data: {
+                labels: labels,
+                datasets: [{
+                    label: '课程数量',
+                    data: data,
+                    borderColor: 'rgb(75, 192, 192)',
+                    backgroundColor: 'rgba(75, 192, 192, 0.2)',
+                    tension: 0.1
+                }]
+            },
+            options: {
+                responsive: true,
+                plugins: {
+                    title: {
+                        display: true,
+                        text: '课程时间分布'
+                    }
+                },
+                scales: {
+                    y: {
+                        beginAtZero: true
+                    }
+                }
+            }
+        });
+    }
+
+    function createStatusChart(statusData) {
+        const ctx = document.getElementById('statusChart').getContext('2d');
+
+        if (charts.status) {
+            charts.status.destroy();
+        }
+
+        const labels = Object.keys(statusData);
+        const data = Object.values(statusData);
+        const colors = [
+            '#FF6384',
+            '#36A2EB',
+            '#FFCE56',
+            '#4BC0C0',
+            '#9966FF'
+        ];
+
+        charts.status = new Chart(ctx, {
+            type: 'doughnut',
+            data: {
+                labels: labels.map(getStatusText),
+                datasets: [{
+                    data: data,
+                    backgroundColor: colors.slice(0, labels.length)
+                }]
+            },
+            options: {
+                responsive: true,
+                plugins: {
+                    title: {
+                        display: true,
+                        text: '课程状态分布'
+                    }
+                }
+            }
+        });
+    }
+
+    function createSubjectChart(subjectData) {
+        const ctx = document.getElementById('subjectChart').getContext('2d');
+
+        if (charts.subject) {
+            charts.subject.destroy();
+        }
+
+        const labels = Object.keys(subjectData);
+        const data = Object.values(subjectData);
+
+        charts.subject = new Chart(ctx, {
+            type: 'bar',
+            data: {
+                labels: labels,
+                datasets: [{
+                    label: '课程数量',
+                    data: data,
+                    backgroundColor: 'rgba(54, 162, 235, 0.8)',
+                    borderColor: 'rgba(54, 162, 235, 1)',
+                    borderWidth: 1
+                }]
+            },
+            options: {
+                responsive: true,
+                plugins: {
+                    title: {
+                        display: true,
+                        text: '科目分布'
+                    }
+                },
+                scales: {
+                    y: {
+                        beginAtZero: true
+                    }
+                }
+            }
+        });
+    }
+
+    function createTeacherChart(teacherData) {
+        const ctx = document.getElementById('teacherChart').getContext('2d');
+
+        if (charts.teacher) {
+            charts.teacher.destroy();
+        }
+
+        // 只显示前10名教师
+        const sortedTeachers = Object.entries(teacherData)
+            .sort(([, a], [, b]) => b - a)
+            .slice(0, 10);
+
+        const labels = sortedTeachers.map(([name, count]) => name);
+        const data = sortedTeachers.map(([name, count]) => count);
+
+        charts.teacher = new Chart(ctx, {
+            type: 'horizontalBar',
+            data: {
+                labels: labels,
+                datasets: [{
+                    label: '课程数量',
+                    data: data,
+                    backgroundColor: 'rgba(255, 99, 132, 0.8)',
+                    borderColor: 'rgba(255, 99, 132, 1)',
+                    borderWidth: 1
+                }]
+            },
+            options: {
+                responsive: true,
+                plugins: {
+                    title: {
+                        display: true,
+                        text: '教师工作量（前10名）'
+                    }
+                },
+                scales: {
+                    x: {
+                        beginAtZero: true
+                    }
+                }
+            }
+        });
+    }
+
+    function createClassroomChart(classroomData) {
+        const ctx = document.getElementById('classroomChart').getContext('2d');
+
+        if (charts.classroom) {
+            charts.classroom.destroy();
+        }
+
+        const labels = Object.keys(classroomData);
+        const data = Object.values(classroomData);
+
+        charts.classroom = new Chart(ctx, {
+            type: 'bar',
+            data: {
+                labels: labels,
+                datasets: [{
+                    label: '课程数量',
+                    data: data,
+                    backgroundColor: 'rgba(75, 192, 192, 0.8)',
+                    borderColor: 'rgba(75, 192, 192, 1)',
+                    borderWidth: 1
+                }]
+            },
+            options: {
+                responsive: true,
+                plugins: {
+                    title: {
+                        display: true,
+                        text: '教室利用率'
+                    }
+                },
+                scales: {
+                    y: {
+                        beginAtZero: true
+                    }
+                }
+            }
+        });
+    }
+
+    function updateDetailTable(timelineData) {
+        const tbody = document.getElementById('detailTableBody');
+        tbody.innerHTML = '';
+
+        const sortedData = Object.entries(timelineData).sort(([a], [b]) => a.localeCompare(b));
+
+        sortedData.forEach(([period, count]) => {
+            const row = document.createElement('tr');
+            row.innerHTML = `
+            <td>${period}</td>
+            <td>${count}</td>
+            <td>${Math.round(count * 1.5)}h</td>
+            <td>
+                <div class="progress" style="height: 20px;">
+                    <div class="progress-bar" role="progressbar" style="width: ${Math.min(count * 10, 100)}%">
+                        ${Math.min(count * 10, 100)}%
+                    </div>
+                </div>
+            </td>
+        `;
+            tbody.appendChild(row);
+        });
+    }
+
+    function getStatusText(status) {
+        const texts = {
+            'pending': '待上课',
+            'completed': '已完成',
+            'cancelled': '已取消',
+            'in_progress': '进行中'
+        };
+        return texts[status] || status;
+    }
+
+    function exportData() {
+        if (!currentAnalytics) {
+            alert('请先生成分析报告');
+            return;
+        }
+
+        // 创建CSV数据
+        let csvContent = "data:text/csv;charset=utf-8,";
+        csvContent += "时间段,课程数,总课时,利用率\n";
+
+        const sortedData = Object.entries(currentAnalytics.timeline).sort(([a], [b]) => a.localeCompare(b));
+        sortedData.forEach(([period, count]) => {
+            csvContent += `${period},${count},${Math.round(count * 1.5)},${Math.min(count * 10, 100)}%\n`;
+        });
+
+        // 下载文件
+        const encodedUri = encodeURI(csvContent);
+        const link = document.createElement("a");
+        link.setAttribute("href", encodedUri);
+        link.setAttribute("download", "schedule_analytics.csv");
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+    }
+
+    // 响应式图表
+    window.addEventListener('resize', function () {
+        Object.values(charts).forEach(chart => {
+            if (chart) {
+                chart.resize();
+            }
+        });
+    });
+</script>
+
+<style>
+    .card {
+        box-shadow: 0 0.125rem 0.25rem rgba(0, 0, 0, 0.075);
+        border: 1px solid rgba(0, 0, 0, 0.125);
+    }
+
+    .card-body h2 {
+        margin-bottom: 0;
+        font-weight: bold;
+    }
+
+    .progress {
+        background-color: #e9ecef;
+    }
+
+    .progress-bar {
+        background-color: #007bff;
+        color: white;
+        font-size: 0.75rem;
+    }
+
+    .table th {
+        border-top: none;
+        font-weight: 600;
+    }
+
+    .btn-success {
+        background-color: #28a745;
+        border-color: #28a745;
+    }
+
+    .btn-success:hover {
+        background-color: #218838;
+        border-color: #1e7e34;
+    }
+
+    canvas {
+        max-height: 400px;
+    }
+</style>
+{% endblock %}

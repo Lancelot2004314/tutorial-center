@@ -1,0 +1,434 @@
+{% extends "base.html" %}
+
+{% block title %}续报率分析{% endblock %}
+
+{% block content %}
+<div class="container-fluid mt-4">
+    <div class="row">
+        <div class="col-12">
+            <div class="d-flex justify-content-between align-items-center mb-4">
+                <h2>📊 学生续报率分析</h2>
+                <div>
+                    <button type="button" class="btn btn-success" onclick="exportExcel()">
+                        <i class="fas fa-file-excel"></i> 导出Excel报表
+                    </button>
+                    <button type="button" class="btn btn-info" onclick="refreshData()">
+                        <i class="fas fa-sync-alt"></i> 刷新数据
+                    </button>
+                </div>
+            </div>
+
+            <!-- 核心指标卡片 -->
+            <div class="row mb-4" id="statsCards">
+                <div class="col-md-3">
+                    <div class="card bg-primary text-white">
+                        <div class="card-body">
+                            <div class="d-flex justify-content-between">
+                                <div>
+                                    <h5 class="card-title">本月续报率</h5>
+                                    <h3 class="mb-0" id="currentRetentionRate">-</h3>
+                                </div>
+                                <div class="align-self-center">
+                                    <i class="fas fa-percentage fa-2x"></i>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-3">
+                    <div class="card bg-success text-white">
+                        <div class="card-body">
+                            <div class="d-flex justify-content-between">
+                                <div>
+                                    <h5 class="card-title">续报学生数</h5>
+                                    <h3 class="mb-0" id="retainedStudents">-</h3>
+                                </div>
+                                <div class="align-self-center">
+                                    <i class="fas fa-user-check fa-2x"></i>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-3">
+                    <div class="card bg-info text-white">
+                        <div class="card-body">
+                            <div class="d-flex justify-content-between">
+                                <div>
+                                    <h5 class="card-title">本月学生数</h5>
+                                    <h3 class="mb-0" id="currentStudents">-</h3>
+                                </div>
+                                <div class="align-self-center">
+                                    <i class="fas fa-users fa-2x"></i>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-3">
+                    <div class="card bg-warning text-white">
+                        <div class="card-body">
+                            <div class="d-flex justify-content-between">
+                                <div>
+                                    <h5 class="card-title">流失学生数</h5>
+                                    <h3 class="mb-0" id="lostStudents">-</h3>
+                                </div>
+                                <div class="align-self-center">
+                                    <i class="fas fa-user-times fa-2x"></i>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 月度趋势图表 -->
+            <div class="card mb-4">
+                <div class="card-header">
+                    <h4><i class="fas fa-chart-line"></i> 续报率月度趋势</h4>
+                </div>
+                <div class="card-body">
+                    <canvas id="retentionTrendChart" height="80"></canvas>
+                </div>
+            </div>
+
+            <!-- 月份选择器 -->
+            <div class="card mb-4">
+                <div class="card-body">
+                    <div class="form-row align-items-center">
+                        <div class="col-auto">
+                            <label for="monthSelect">选择月份查看详细数据：</label>
+                        </div>
+                        <div class="col-auto">
+                            <input type="month" id="monthSelect" class="form-control" 
+                                   value="{{ current_month }}" onchange="loadMonthData()">
+                        </div>
+                        <div class="col-auto">
+                            <small class="text-muted">（查看该月份的教师和科目统计）</small>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 按教师统计表格 -->
+            <div class="card mb-4">
+                <div class="card-header">
+                    <h4><i class="fas fa-chalkboard-teacher"></i> 按教师统计</h4>
+                </div>
+                <div class="card-body">
+                    <div class="table-responsive">
+                        <table class="table table-striped table-hover" id="teacherRetentionTable">
+                            <thead class="thead-dark">
+                                <tr>
+                                    <th>教师姓名</th>
+                                    <th>上月学生数</th>
+                                    <th>本月学生数</th>
+                                    <th>续报人数</th>
+                                    <th>流失人数</th>
+                                    <th>续报率</th>
+                                    <th>流失学生</th>
+                                </tr>
+                            </thead>
+                            <tbody id="teacherRetentionBody">
+                                <tr>
+                                    <td colspan="7" class="text-center">加载中...</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 按科目统计表格 -->
+            <div class="card mb-4">
+                <div class="card-header">
+                    <h4><i class="fas fa-book"></i> 按科目统计</h4>
+                </div>
+                <div class="card-body">
+                    <div class="table-responsive">
+                        <table class="table table-striped table-hover" id="subjectRetentionTable">
+                            <thead class="thead-dark">
+                                <tr>
+                                    <th>科目名称</th>
+                                    <th>上月学生数</th>
+                                    <th>本月学生数</th>
+                                    <th>续报人数</th>
+                                    <th>流失人数</th>
+                                    <th>续报率</th>
+                                </tr>
+                            </thead>
+                            <tbody id="subjectRetentionBody">
+                                <tr>
+                                    <td colspan="6" class="text-center">加载中...</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+    </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js@3.9.1/dist/chart.min.js"></script>
+<script>
+    let retentionChart = null;
+
+    // 页面加载时初始化
+    document.addEventListener('DOMContentLoaded', function() {
+        const now = new Date();
+        const currentMonth = now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0');
+        document.getElementById('monthSelect').value = currentMonth;
+        
+        loadOverallRetention();
+        loadMonthData();
+    });
+
+    // 加载整体续报率数据
+    function loadOverallRetention() {
+        fetch('/retention-analytics/api/overall-retention')
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    updateStatsCards(data.retention_data);
+                    renderRetentionChart(data.retention_data);
+                } else {
+                    alert('加载数据失败: ' + data.error);
+                }
+            })
+            .catch(error => {
+                console.error('Error:', error);
+                alert('加载数据失败');
+            });
+    }
+
+    // 更新统计卡片
+    function updateStatsCards(retentionData) {
+        if (retentionData && retentionData.length > 0) {
+            const latestData = retentionData[retentionData.length - 1];
+            document.getElementById('currentRetentionRate').textContent = 
+                latestData.retention_rate.toFixed(2) + '%';
+            document.getElementById('retainedStudents').textContent = latestData.retained_students;
+            document.getElementById('currentStudents').textContent = latestData.current_month_students;
+            document.getElementById('lostStudents').textContent = latestData.lost_students;
+        }
+    }
+
+    // 渲染续报率趋势图表
+    function renderRetentionChart(retentionData) {
+        const ctx = document.getElementById('retentionTrendChart').getContext('2d');
+        
+        const labels = retentionData.map(d => d.month);
+        const rates = retentionData.map(d => d.retention_rate);
+        
+        if (retentionChart) {
+            retentionChart.destroy();
+        }
+        
+        retentionChart = new Chart(ctx, {
+            type: 'line',
+            data: {
+                labels: labels,
+                datasets: [{
+                    label: '续报率 (%)',
+                    data: rates,
+                    borderColor: 'rgb(75, 192, 192)',
+                    backgroundColor: 'rgba(75, 192, 192, 0.2)',
+                    tension: 0.1,
+                    fill: true
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: true,
+                plugins: {
+                    legend: {
+                        display: true,
+                        position: 'top'
+                    },
+                    tooltip: {
+                        callbacks: {
+                            label: function(context) {
+                                let label = context.dataset.label || '';
+                                if (label) {
+                                    label += ': ';
+                                }
+                                label += context.parsed.y.toFixed(2) + '%';
+                                return label;
+                            }
+                        }
+                    }
+                },
+                scales: {
+                    y: {
+                        beginAtZero: true,
+                        max: 100,
+                        ticks: {
+                            callback: function(value) {
+                                return value + '%';
+                            }
+                        }
+                    }
+                }
+            }
+        });
+    }
+
+    // 加载指定月份的数据
+    function loadMonthData() {
+        const month = document.getElementById('monthSelect').value;
+        loadTeacherRetention(month);
+        loadSubjectRetention(month);
+    }
+
+    // 加载教师续报率数据
+    function loadTeacherRetention(month) {
+        fetch(`/retention-analytics/api/teacher-retention?month=${month}`)
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    renderTeacherTable(data.teacher_retention);
+                } else {
+                    alert('加载教师数据失败: ' + data.error);
+                }
+            })
+            .catch(error => {
+                console.error('Error:', error);
+                alert('加载教师数据失败');
+            });
+    }
+
+    // 渲染教师续报率表格
+    function renderTeacherTable(teacherData) {
+        const tbody = document.getElementById('teacherRetentionBody');
+        tbody.innerHTML = '';
+        
+        if (teacherData.length === 0) {
+            tbody.innerHTML = '<tr><td colspan="7" class="text-center">暂无数据</td></tr>';
+            return;
+        }
+        
+        teacherData.forEach(teacher => {
+            const row = document.createElement('tr');
+            
+            // 根据续报率设置行颜色
+            let rowClass = '';
+            if (teacher.retention_rate >= 80) {
+                rowClass = 'table-success';
+            } else if (teacher.retention_rate >= 60) {
+                rowClass = 'table-warning';
+            } else if (teacher.retention_rate > 0) {
+                rowClass = 'table-danger';
+            }
+            row.className = rowClass;
+            
+            const lostStudentsHtml = teacher.lost_student_names.length > 0 
+                ? teacher.lost_student_names.join(', ')
+                : '-';
+            
+            row.innerHTML = `
+                <td><strong>${teacher.teacher_name}</strong></td>
+                <td>${teacher.prev_month_students}</td>
+                <td>${teacher.current_month_students}</td>
+                <td>${teacher.retained_students}</td>
+                <td>${teacher.lost_students}</td>
+                <td><strong>${teacher.retention_rate.toFixed(2)}%</strong></td>
+                <td><small>${lostStudentsHtml}</small></td>
+            `;
+            tbody.appendChild(row);
+        });
+    }
+
+    // 加载科目续报率数据
+    function loadSubjectRetention(month) {
+        fetch(`/retention-analytics/api/subject-retention?month=${month}`)
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    renderSubjectTable(data.subject_retention);
+                } else {
+                    alert('加载科目数据失败: ' + data.error);
+                }
+            })
+            .catch(error => {
+                console.error('Error:', error);
+                alert('加载科目数据失败');
+            });
+    }
+
+    // 渲染科目续报率表格
+    function renderSubjectTable(subjectData) {
+        const tbody = document.getElementById('subjectRetentionBody');
+        tbody.innerHTML = '';
+        
+        if (subjectData.length === 0) {
+            tbody.innerHTML = '<tr><td colspan="6" class="text-center">暂无数据</td></tr>';
+            return;
+        }
+        
+        subjectData.forEach(subject => {
+            const row = document.createElement('tr');
+            
+            // 根据续报率设置行颜色
+            let rowClass = '';
+            if (subject.retention_rate >= 80) {
+                rowClass = 'table-success';
+            } else if (subject.retention_rate >= 60) {
+                rowClass = 'table-warning';
+            } else if (subject.retention_rate > 0) {
+                rowClass = 'table-danger';
+            }
+            row.className = rowClass;
+            
+            row.innerHTML = `
+                <td><strong>${subject.subject_name}</strong></td>
+                <td>${subject.prev_month_students}</td>
+                <td>${subject.current_month_students}</td>
+                <td>${subject.retained_students}</td>
+                <td>${subject.lost_students}</td>
+                <td><strong>${subject.retention_rate.toFixed(2)}%</strong></td>
+            `;
+            tbody.appendChild(row);
+        });
+    }
+
+    // 刷新数据
+    function refreshData() {
+        loadOverallRetention();
+        loadMonthData();
+    }
+
+    // 导出Excel报表
+    function exportExcel() {
+        window.location.href = '/retention-analytics/api/export-excel';
+    }
+</script>
+
+<style>
+    .table-success {
+        background-color: #d4edda !important;
+    }
+    .table-warning {
+        background-color: #fff3cd !important;
+    }
+    .table-danger {
+        background-color: #f8d7da !important;
+    }
+    
+    .card {
+        box-shadow: 0 0.125rem 0.25rem rgba(0, 0, 0, 0.075);
+        border-radius: 0.5rem;
+    }
+    
+    .card-header h4 {
+        margin: 0;
+        font-size: 1.25rem;
+    }
+    
+    #retentionTrendChart {
+        max-height: 400px;
+    }
+</style>
+{% endblock %}
+

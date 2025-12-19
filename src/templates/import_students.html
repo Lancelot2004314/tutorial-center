@@ -1,0 +1,81 @@
+{% extends "base.html" %}
+
+{% block title %}導入學生報讀資料{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <h1 class="mb-4"><i class="fas fa-file-csv text-primary"></i> 導入學生報讀資料</h1>
+
+    {% if error_message %}
+    <div class="alert alert-danger">{{ error_message }}</div>
+    {% endif %}
+    {% if import_result %}
+    <div class="alert alert-success">
+        已導入：新增 {{ import_result.created }}，更新 {{ import_result.updated }}
+    </div>
+    {% endif %}
+
+    <div class="card mb-4">
+        <div class="card-header">方式一：粘貼 CSV 連結</div>
+        <div class="card-body">
+            <form method="post">
+                <input type="hidden" name="source" value="url" />
+                <div class="form-group">
+                    <label>CSV 連結</label>
+                    <input class="form-control" name="csv_url" placeholder="例如：Google Sheet 的CSV導出鏈接" />
+                </div>
+                <div class="mt-2">
+                    <button class="btn btn-outline-primary" name="action" value="preview">預覽</button>
+                    <button class="btn btn-primary" name="action" value="import">立即導入</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div class="card mb-4">
+        <div class="card-header">方式二：上傳 CSV 檔案</div>
+        <div class="card-body">
+            <form method="post" enctype="multipart/form-data">
+                <input type="hidden" name="source" value="upload" />
+                <div class="form-group">
+                    <input type="file" class="form-control-file" name="csv_file" accept=".csv" />
+                </div>
+                <div class="mt-2">
+                    <button class="btn btn-outline-primary" name="action" value="preview">預覽</button>
+                    <button class="btn btn-primary" name="action" value="import">立即導入</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    {% if preview_rows %}
+    <div class="card">
+        <div class="card-header">預覽（前 20 行）</div>
+        <div class="card-body">
+            <div class="table-responsive">
+                <table class="table table-sm table-bordered">
+                    <thead>
+                        <tr>
+                            {% for k in preview_rows[0].keys() %}
+                            <th>{{ k }}</th>
+                            {% endfor %}
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for r in preview_rows %}
+                        <tr>
+                            {% for v in r.values() %}
+                            <td>{{ v }}</td>
+                            {% endfor %}
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            <small class="text-muted">系統會自動識別常見列：姓名/學生姓名、年級、學校、電話/手機/微信...</small>
+        </div>
+    </div>
+    {% endif %}
+
+</div>
+{% endblock %}

@@ -1,0 +1,259 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="container mt-4">
+    <div class="row">
+        <div class="col-md-12">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <h2>課程安排</h2>
+                <div>
+                    <button id="bulkDeleteBtn" class="btn btn-danger me-2" onclick="bulkDeleteSchedules()" disabled>
+                        <i class="fas fa-trash"></i> 批量刪除
+                    </button>
+                    <a href="/add_schedule" class="btn btn-success">
+                        <i class="fas fa-plus"></i> 添加新課程
+                    </a>
+                </div>
+            </div>
+
+            <div class="card">
+                <div class="card-body">
+                    <div class="table-responsive">
+                        <table class="table table-striped table-hover">
+                            <thead>
+                                <tr>
+                                    <th width="40">
+                                        <input type="checkbox" id="selectAll" onchange="toggleSelectAll()">
+                                    </th>
+                                    <th>時間</th>
+                                    <th>教室</th>
+                                    <th>教師</th>
+                                    <th>學生</th>
+                                    <th>年级科目</th>
+                                    <th>課時消耗</th>
+                                    <th>操作</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for schedule in schedules %}
+                                <tr>
+                                    <td>
+                                        <input type="checkbox" class="schedule-checkbox" value="{{ schedule.id }}"
+                                            onchange="updateSelection()">
+                                    </td>
+                                    <td>
+                                        <div class="fw-bold">{{ schedule.start_time.strftime('%Y-%m-%d') }}</div>
+                                        <small class="text-muted">{{ schedule.start_time.strftime('%H:%M') }} - {{
+                                            schedule.end_time.strftime('%H:%M') }}</small>
+                                    </td>
+                                    <td>
+                                        <i class="fas fa-door-open text-success"></i>
+                                        {{ schedule.classroom.name }}
+                                    </td>
+                                    <td>
+                                        <i class="fas fa-chalkboard-teacher text-info"></i>
+                                        {{ schedule.teacher.name }}
+                                    </td>
+                                    <td>
+                                        <i class="fas fa-user text-primary"></i>
+                                        {% if schedule.grouped_students %}
+                                        {% if schedule.grouped_students|length == 1 %}
+                                        {{ schedule.grouped_students[0].name }}
+                                        {% else %}
+                                        <strong>{{ schedule.grouped_students|length }}名学生</strong>
+                                        <br><small class="text-muted">{{
+                                            schedule.grouped_students|map(attribute='name')|join(', ') }}</small>
+                                        {% endif %}
+                                        {% else %}
+                                        未分配
+                                        {% endif %}
+                                    </td>
+                                    <td>
+                                        {% if schedule.subject %}
+                                        <span class="badge bg-primary">{{ schedule.grade_subject_display }}</span>
+                                        {% else %}
+                                        <span class="text-muted">未設定</span>
+                                        {% endif %}
+                                    </td>
+                                    <td>
+                                        <!-- 课时消耗显示 -->
+                                        {% if schedule.subject %}
+                                        <div class="quota-consumption">
+                                            <span class="badge bg-warning text-dark">{{
+                                                schedule.quota_consumption_display }}</span>
+                                            <br>
+                                            <small class="text-muted">
+                                                {{ schedule.duration_hours }}小时 ÷ {{
+                                                schedule.subject.get_lesson_duration_hours() }}小时/课时
+                                            </small>
+                                        </div>
+                                        {% else %}
+                                        <span class="text-muted">-</span>
+                                        {% endif %}
+                                    </td>
+                                    <td>
+                                        <button type="button" class="btn btn-sm btn-danger"
+                                            onclick="deleteSchedule({{ schedule.id }})">
+                                            <i class="fas fa-trash"></i> 刪除
+                                        </button>
+                                    </td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+
+                    {% if not schedules %}
+                    <div class="text-center py-4">
+                        <i class="fas fa-calendar-times text-muted" style="font-size: 3rem;"></i>
+                        <p class="text-muted mt-2">暫無課程安排</p>
+                        <a href="/add_schedule" class="btn btn-primary">
+                            <i class="fas fa-plus"></i> 添加第一個課程
+                        </a>
+                    </div>
+                    {% endif %}
+                </div>
+            </div>
+
+            <div class="mt-3">
+                <a href="/" class="btn btn-secondary">
+                    <i class="fas fa-arrow-left"></i> 返回首頁
+                </a>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    let selectedSchedules = [];
+
+    function toggleSelectAll() {
+        const selectAll = document.getElementById('selectAll');
+        const checkboxes = document.querySelectorAll('.schedule-checkbox');
+
+        checkboxes.forEach(cb => {
+            cb.checked = selectAll.checked;
+        });
+
+        updateSelection();
+    }
+
+    function updateSelection() {
+        selectedSchedules = Array.from(document.querySelectorAll('.schedule-checkbox:checked'))
+            .map(cb => cb.value);
+
+        const bulkDeleteBtn = document.getElementById('bulkDeleteBtn');
+        bulkDeleteBtn.disabled = selectedSchedules.length === 0;
+
+        // 更新按钮文本显示选中数量
+        if (selectedSchedules.length > 0) {
+            bulkDeleteBtn.innerHTML = `<i class="fas fa-trash"></i> 批量刪除 (${selectedSchedules.length})`;
+        } else {
+            bulkDeleteBtn.innerHTML = '<i class="fas fa-trash"></i> 批量刪除';
+        }
+    }
+
+    function deleteSchedule(scheduleId) {
+        if (confirm('確定要刪除這節課嗎？')) {
+            fetch(`/api/schedule/${scheduleId}`, {
+                method: 'DELETE',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRFToken': '{{ csrf_token() }}'
+                }
+            })
+                .then(async (response) => {
+                    if (response.redirected) {
+                        alert('登入已过期，请重新登录');
+                        window.location.href = response.url;
+                        return;
+                    }
+                    const data = await response.json().catch(async () => ({ success: false, error: await response.text() }));
+                    return { ok: response.ok, data };
+                })
+                .then(result => {
+                    if (result && result.ok && result.data && result.data.success) {
+                        location.reload();
+                    } else {
+                        const msg = result && result.data && result.data.error ? result.data.error : '未知错误';
+                        alert('刪除失敗：' + msg);
+                    }
+                })
+                .catch(error => {
+                    console.error('Error:', error);
+                    alert('刪除失敗');
+                });
+        }
+    }
+
+    function bulkDeleteSchedules() {
+        if (selectedSchedules.length === 0) {
+            alert('請選擇要刪除的課程');
+            return;
+        }
+
+        if (confirm(`確定要刪除選中的 ${selectedSchedules.length} 節課嗎？此操作無法撤銷。`)) {
+            fetch('/api/schedule/batch-delete', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRFToken': '{{ csrf_token() }}'
+                },
+                body: JSON.stringify({
+                    schedule_ids: selectedSchedules
+                })
+            })
+                .then(async (response) => {
+                    if (response.redirected) {
+                        alert('登入已过期，请重新登录');
+                        window.location.href = response.url;
+                        return;
+                    }
+                    const data = await response.json().catch(async () => ({ success: false, error: await response.text() }));
+                    return { ok: response.ok, data };
+                })
+                .then(result => {
+                    if (result && result.ok && result.data && result.data.success) {
+                        alert(`成功刪除 ${result.data.deleted_count} 節課程`);
+                        location.reload();
+                    } else {
+                        const msg = result && result.data && result.data.error ? result.data.error : '未知错误';
+                        alert('批量刪除失敗：' + msg);
+                    }
+                })
+                .catch(error => {
+                    console.error('Error:', error);
+                    alert('批量刪除失敗');
+                });
+        }
+    }
+</script>
+
+<style>
+    .schedule-checkbox {
+        cursor: pointer;
+    }
+
+    .table th {
+        background-color: #f8f9fa;
+        border-top: none;
+    }
+
+    .badge {
+        font-size: 0.75em;
+    }
+
+    .btn-group .btn {
+        margin-right: 0.25rem;
+    }
+
+    .card {
+        border: none;
+        box-shadow: 0 0.125rem 0.25rem rgba(0, 0, 0, 0.075);
+    }
+
+    .table-responsive {
+        border-radius: 0.375rem;
+    }
+</style>
+{% endblock %}

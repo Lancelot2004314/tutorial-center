@@ -1,0 +1,251 @@
+{% extends "base.html" %}
+
+{% block title %}添加新教室{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <div class="row">
+        <div class="col-12">
+            <!-- 页面标题 -->
+            <div class="d-flex justify-content-between align-items-center mb-4">
+                <h1 class="mb-0">
+                    <i class="fas fa-plus text-primary"></i>
+                    添加新教室
+                </h1>
+                <a href="{{ url_for('main.list_classrooms') }}" class="btn btn-secondary">
+                    <i class="fas fa-arrow-left"></i> 返回列表
+                </a>
+            </div>
+
+            <!-- 主表单 -->
+            <form method="POST" id="classroomForm" novalidate>
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+                <div class="row">
+                    <!-- 左列 -->
+                    <div class="col-lg-6">
+                        <!-- 基本信息 -->
+                        <div class="card mb-4">
+                            <div class="card-header bg-primary text-white">
+                                <h5 class="mb-0"><i class="fas fa-door-open"></i> 基本信息</h5>
+                            </div>
+                            <div class="card-body">
+                                <div class="mb-3">
+                                    <label for="name" class="form-label">
+                                        教室名稱 <span class="text-danger">*</span>
+                                    </label>
+                                    <input type="text" class="form-control" id="name" name="name" required>
+                                    <div class="invalid-feedback">請輸入教室名稱</div>
+                                </div>
+
+                                <div class="mb-3">
+                                    <label for="location" class="form-label">位置</label>
+                                    <input type="text" class="form-control" id="location" name="location"
+                                        placeholder="例如：2樓東側、A座301">
+                                    <div class="form-text">請輸入教室的具體位置</div>
+                                </div>
+
+                                <div class="row">
+                                    <div class="col-md-6 mb-3">
+                                        <label for="capacity" class="form-label">容量（人數）</label>
+                                        <input type="number" class="form-control" id="capacity" name="capacity" min="1"
+                                            max="100" placeholder="例如：20">
+                                        <div class="form-text">最大可容納學生人數</div>
+                                    </div>
+                                    <div class="col-md-6 mb-3">
+                                        <label for="area" class="form-label">面積（平方米）</label>
+                                        <input type="number" class="form-control" id="area" name="area" min="0"
+                                            step="0.1" placeholder="例如：25.5">
+                                        <div class="form-text">教室面積</div>
+                                    </div>
+                                </div>
+
+                                <div class="mb-3">
+                                    <label for="status" class="form-label">狀態</label>
+                                    <select class="form-select" id="status" name="status">
+                                        <option value="active" selected>正常使用</option>
+                                        <option value="maintenance">維修中</option>
+                                        <option value="inactive">停用</option>
+                                    </select>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 右列 -->
+                    <div class="col-lg-6">
+                        <!-- 設備信息 -->
+                        <div class="card mb-4">
+                            <div class="card-header bg-info text-white">
+                                <h5 class="mb-0"><i class="fas fa-tools"></i> 設備配置</h5>
+                            </div>
+                            <div class="card-body">
+                                <div class="mb-3">
+                                    <label class="form-label">基本設備</label>
+                                    <div class="row">
+                                        <div class="col-md-6">
+                                            <div class="form-check">
+                                                <input class="form-check-input" type="checkbox" id="has_projector"
+                                                    name="has_projector">
+                                                <label class="form-check-label" for="has_projector">
+                                                    <i class="fas fa-video text-primary"></i> 投影機
+                                                </label>
+                                            </div>
+                                            <div class="form-check">
+                                                <input class="form-check-input" type="checkbox" id="has_computer"
+                                                    name="has_computer">
+                                                <label class="form-check-label" for="has_computer">
+                                                    <i class="fas fa-desktop text-success"></i> 電腦
+                                                </label>
+                                            </div>
+                                        </div>
+                                        <div class="col-md-6">
+                                            <div class="form-check">
+                                                <input class="form-check-input" type="checkbox" id="has_whiteboard"
+                                                    name="has_whiteboard" checked>
+                                                <label class="form-check-label" for="has_whiteboard">
+                                                    <i class="fas fa-chalkboard text-info"></i> 白板
+                                                </label>
+                                            </div>
+                                            <div class="form-check">
+                                                <input class="form-check-input" type="checkbox"
+                                                    id="has_air_conditioning" name="has_air_conditioning" checked>
+                                                <label class="form-check-label" for="has_air_conditioning">
+                                                    <i class="fas fa-snowflake text-warning"></i> 空調
+                                                </label>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div class="mb-3">
+                                    <label class="form-label">其他設備</label>
+                                    <div id="equipmentContainer">
+                                        <div class="input-group mb-2">
+                                            <input type="text" class="form-control" name="equipment[]"
+                                                placeholder="請輸入設備名稱">
+                                            <button type="button" class="btn btn-outline-secondary"
+                                                onclick="addEquipment()">
+                                                <i class="fas fa-plus"></i>
+                                            </button>
+                                        </div>
+                                    </div>
+                                    <div class="form-text">可添加其他特殊設備，如音響、攝影機等</div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- 備註 -->
+                        <div class="card mb-4">
+                            <div class="card-header bg-secondary text-white">
+                                <h5 class="mb-0"><i class="fas fa-sticky-note"></i> 備註信息</h5>
+                            </div>
+                            <div class="card-body">
+                                <div class="mb-3">
+                                    <label for="notes" class="form-label">備註</label>
+                                    <textarea class="form-control" id="notes" name="notes" rows="4"
+                                        placeholder="請輸入關於此教室的其他信息..."></textarea>
+                                    <div class="form-text">可包含特殊要求、使用注意事項等</div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 提交按钮 -->
+                <div class="row">
+                    <div class="col-12">
+                        <div class="card">
+                            <div class="card-body text-center">
+                                <button type="submit" class="btn btn-primary btn-lg me-3">
+                                    <i class="fas fa-save"></i> 添加教室
+                                </button>
+                                <a href="{{ url_for('main.list_classrooms') }}" class="btn btn-secondary btn-lg">
+                                    <i class="fas fa-times"></i> 取消
+                                </a>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<style>
+    .card {
+        box-shadow: 0 0.125rem 0.25rem rgba(0, 0, 0, 0.075);
+        border: 1px solid rgba(0, 0, 0, 0.125);
+    }
+
+    .card-header {
+        border-bottom: 1px solid rgba(0, 0, 0, 0.125);
+        font-weight: 500;
+    }
+
+    .form-control:focus,
+    .form-select:focus {
+        border-color: #80bdff;
+        box-shadow: 0 0 0 0.2rem rgba(0, 123, 255, 0.25);
+    }
+
+    .btn-lg {
+        padding: 0.75rem 1.5rem;
+        font-size: 1.1rem;
+    }
+
+    .form-text {
+        color: #6c757d;
+        font-size: 0.875rem;
+    }
+
+    .form-check-label {
+        margin-left: 0.25rem;
+    }
+
+    @media (max-width: 768px) {
+        .btn-group {
+            flex-direction: column;
+        }
+
+        .btn-group .btn {
+            margin-bottom: 0.5rem;
+        }
+    }
+</style>
+
+<script>
+    // 表单验证
+    (function () {
+        'use strict';
+        window.addEventListener('load', function () {
+            var form = document.getElementById('classroomForm');
+            form.addEventListener('submit', function (event) {
+                if (form.checkValidity() === false) {
+                    event.preventDefault();
+                    event.stopPropagation();
+                }
+                form.classList.add('was-validated');
+            }, false);
+        }, false);
+    })();
+
+    // 添加設備功能
+    function addEquipment() {
+        const container = document.getElementById('equipmentContainer');
+        const newInput = document.createElement('div');
+        newInput.className = 'input-group mb-2';
+        newInput.innerHTML = `
+            <input type="text" class="form-control" name="equipment[]" placeholder="請輸入設備名稱">
+            <button type="button" class="btn btn-outline-danger" onclick="removeEquipment(this)">
+                <i class="fas fa-minus"></i>
+            </button>
+        `;
+        container.appendChild(newInput);
+    }
+
+    function removeEquipment(button) {
+        button.parentElement.remove();
+    }
+</script>
+{% endblock %}

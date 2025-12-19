@@ -1,0 +1,403 @@
+{% extends "base.html" %}
+
+{% block title %}周课程自动更新管理{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <div class="row">
+        <div class="col-12">
+            <h1 class="my-4">
+                <i class="fas fa-clock"></i> 周课程自动更新管理
+            </h1>
+
+            <!-- 调度器状态卡片 -->
+            <div class="card mb-4">
+                <div class="card-header">
+                    <h5><i class="fas fa-info-circle"></i> 调度器状态</h5>
+                </div>
+                <div class="card-body">
+                    <div class="row">
+                        <div class="col-md-6">
+                            <div id="schedulerStatus">
+                                <div class="d-flex justify-content-center">
+                                    <div class="spinner-border text-primary" role="status">
+                                        <span class="sr-only">加载中...</span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="card bg-light">
+                                <div class="card-body">
+                                    <h6 class="card-title">系统说明</h6>
+                                    <p class="card-text small">
+                                        • 系统每周日晚上23:00自动生成下周的课程实例<br>
+                                        • 基于重复课程模板创建具体的课程安排<br>
+                                        • 自动检测冲突并更新教师时间表<br>
+                                        • 可手动触发更新或预览生成结果
+                                    </p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 手动操作面板 -->
+            <div class="card mb-4">
+                <div class="card-header">
+                    <h5><i class="fas fa-cogs"></i> 手动操作</h5>
+                </div>
+                <div class="card-body">
+                    <div class="row">
+                        <div class="col-md-4">
+                            <div class="form-group">
+                                <label for="targetWeek">目标周期</label>
+                                <input type="week" id="targetWeek" class="form-control">
+                                <small class="form-text text-muted">留空则默认为下周</small>
+                            </div>
+                        </div>
+                        <div class="col-md-8">
+                            <div class="form-group">
+                                <label>操作选项</label>
+                                <div class="btn-group-vertical w-100">
+                                    <button class="btn btn-info" onclick="previewWeeklyGeneration()">
+                                        <i class="fas fa-eye"></i> 预览生成结果
+                                    </button>
+                                    <button class="btn btn-warning" onclick="manualUpdate()">
+                                        <i class="fas fa-play"></i> 手动触发更新
+                                    </button>
+                                    <button class="btn btn-secondary" onclick="refreshStatus()">
+                                        <i class="fas fa-sync"></i> 刷新状态
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 预览结果 -->
+            <div id="previewResults" class="card mb-4" style="display: none;">
+                <div class="card-header">
+                    <h5><i class="fas fa-calendar-check"></i> 预览结果</h5>
+                </div>
+                <div class="card-body">
+                    <div id="previewContent"></div>
+                </div>
+            </div>
+
+            <!-- 更新历史 -->
+            <div class="card">
+                <div class="card-header">
+                    <h5><i class="fas fa-history"></i> 更新历史</h5>
+                </div>
+                <div class="card-body">
+                    <div id="updateHistory">
+                        <p class="text-muted">暂无更新历史记录</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    let currentSchedulerStatus = null;
+
+    // 页面加载时获取状态
+    $(document).ready(function () {
+        // 设置默认周期为下周
+        setNextWeek();
+
+        // 加载调度器状态
+        refreshStatus();
+
+        // 每30秒自动刷新状态
+        setInterval(refreshStatus, 30000);
+    });
+
+    function setNextWeek() {
+        const today = new Date();
+        const nextWeek = new Date(today.getTime() + 7 * 24 * 60 * 60 * 1000);
+        const monday = new Date(nextWeek.setDate(nextWeek.getDate() - nextWeek.getDay() + 1));
+
+        const year = monday.getFullYear();
+        const week = getWeekNumber(monday);
+        const weekString = `${year}-W${week.toString().padStart(2, '0')}`;
+
+        document.getElementById('targetWeek').value = weekString;
+    }
+
+    function getWeekNumber(date) {
+        const d = new Date(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()));
+        const dayNum = d.getUTCDay() || 7;
+        d.setUTCDate(d.getUTCDate() + 4 - dayNum);
+        const yearStart = new Date(Date.UTC(d.getUTCFullYear(), 0, 1));
+        return Math.ceil((((d - yearStart) / 86400000) + 1) / 7);
+    }
+
+    function refreshStatus() {
+        fetch('/api/schedule/weekly-scheduler/status')
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    currentSchedulerStatus = data.status;
+                    displaySchedulerStatus(data.status);
+                } else {
+                    displayError('获取状态失败：' + data.error);
+                }
+            })
+            .catch(error => {
+                console.error('Error:', error);
+                displayError('获取状态失败');
+            });
+    }
+
+    function displaySchedulerStatus(status) {
+        const statusDiv = document.getElementById('schedulerStatus');
+
+        const isRunning = status.is_running;
+        const lastUpdate = status.last_update_time ? new Date(status.last_update_time).toLocaleString('zh-CN') : '从未更新';
+        const nextRun = status.next_scheduled_run ? new Date(status.next_scheduled_run).toLocaleString('zh-CN') : '未安排';
+        const daysSinceUpdate = status.days_since_last_update;
+
+        const statusColor = isRunning ? 'success' : 'danger';
+        const statusText = isRunning ? '运行中' : '已停止';
+
+        statusDiv.innerHTML = `
+        <div class="row">
+            <div class="col-md-6">
+                <div class="card border-${statusColor}">
+                    <div class="card-body">
+                        <h6 class="card-title">
+                            <span class="badge badge-${statusColor}">${statusText}</span>
+                            调度器状态
+                        </h6>
+                        <p class="card-text">
+                            <strong>上次更新：</strong> ${lastUpdate}<br>
+                            <strong>下次运行：</strong> ${nextRun}
+                            ${daysSinceUpdate !== null ? `<br><strong>距离上次更新：</strong> ${daysSinceUpdate} 天` : ''}
+                        </p>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-6">
+                <div class="card bg-info text-white">
+                    <div class="card-body">
+                        <h6 class="card-title">运行统计</h6>
+                        <p class="card-text">
+                            <i class="fas fa-check-circle"></i> 调度器正常运行<br>
+                            <i class="fas fa-clock"></i> 每周日23:00自动更新<br>
+                            <i class="fas fa-shield-alt"></i> 冲突检测已启用
+                        </p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    `;
+    }
+
+    function previewWeeklyGeneration() {
+        const targetWeek = getTargetWeekDate();
+
+        const button = event.target;
+        const originalText = button.innerHTML;
+        button.innerHTML = '<i class="fas fa-spinner fa-spin"></i> 预览中...';
+        button.disabled = true;
+
+        fetch('/api/schedule/weekly-scheduler/preview', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({
+                target_week: targetWeek ? targetWeek.toISOString() : null
+            })
+        })
+            .then(response => response.json())
+            .then(data => {
+                button.innerHTML = originalText;
+                button.disabled = false;
+
+                if (data.success) {
+                    displayPreviewResults(data);
+                } else {
+                    alert('预览失败：' + data.error);
+                }
+            })
+            .catch(error => {
+                button.innerHTML = originalText;
+                button.disabled = false;
+                console.error('Error:', error);
+                alert('预览失败');
+            });
+    }
+
+    function manualUpdate() {
+        const targetWeek = getTargetWeekDate();
+
+        if (!confirm('确定要手动触发周课程更新吗？这将创建具体的课程实例。')) {
+            return;
+        }
+
+        const button = event.target;
+        const originalText = button.innerHTML;
+        button.innerHTML = '<i class="fas fa-spinner fa-spin"></i> 更新中...';
+        button.disabled = true;
+
+        fetch('/api/schedule/weekly-scheduler/manual-update', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({
+                target_week: targetWeek ? targetWeek.toISOString() : null
+            })
+        })
+            .then(response => response.json())
+            .then(data => {
+                button.innerHTML = originalText;
+                button.disabled = false;
+
+                if (data.success) {
+                    const result = data.result;
+                    alert(`更新完成！\n成功创建：${result.success} 个课程实例\n错误：${result.errors.length} 个`);
+
+                    if (result.errors.length > 0) {
+                        console.log('更新错误：', result.errors);
+                    }
+
+                    // 刷新状态
+                    refreshStatus();
+                } else {
+                    alert('更新失败：' + data.error);
+                }
+            })
+            .catch(error => {
+                button.innerHTML = originalText;
+                button.disabled = false;
+                console.error('Error:', error);
+                alert('更新失败');
+            });
+    }
+
+    function getTargetWeekDate() {
+        const weekValue = document.getElementById('targetWeek').value;
+        if (!weekValue) return null;
+
+        const [year, week] = weekValue.split('-W');
+        const jan1 = new Date(year, 0, 1);
+        const monday = new Date(jan1.getTime() + (parseInt(week) - 1) * 7 * 24 * 60 * 60 * 1000);
+        monday.setDate(monday.getDate() - monday.getDay() + 1);
+
+        return monday;
+    }
+
+    function displayPreviewResults(data) {
+        const previewDiv = document.getElementById('previewResults');
+        const contentDiv = document.getElementById('previewContent');
+
+        const { preview_instances, potential_conflicts, summary } = data;
+
+        let html = `
+        <div class="alert alert-info">
+            <h6><i class="fas fa-info-circle"></i> 预览摘要 - 目标周期：${data.target_week}</h6>
+            <p class="mb-0">
+                将创建 <strong>${summary.total_instances}</strong> 个课程实例，
+                发现 <strong>${summary.total_conflicts}</strong> 个冲突，
+                涉及 <strong>${summary.teachers_affected}</strong> 位教师
+            </p>
+        </div>
+    `;
+
+        if (preview_instances.length > 0) {
+            html += `
+            <h6><i class="fas fa-check-circle text-success"></i> 将要创建的课程实例 (${preview_instances.length})</h6>
+            <div class="table-responsive">
+                <table class="table table-sm">
+                    <thead>
+                        <tr>
+                            <th>时间</th>
+                            <th>教师</th>
+                            <th>学生</th>
+                            <th>科目</th>
+                            <th>教室</th>
+                            <th>星期</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+        `;
+
+            preview_instances.forEach(instance => {
+                const startTime = new Date(instance.start_time).toLocaleString('zh-CN');
+                html += `
+                <tr>
+                    <td>${startTime}</td>
+                    <td>${instance.teacher}</td>
+                    <td>${instance.student}</td>
+                    <td>${instance.subject}</td>
+                    <td>${instance.classroom}</td>
+                    <td>${instance.day_name}</td>
+                </tr>
+            `;
+            });
+
+            html += `
+                    </tbody>
+                </table>
+            </div>
+        `;
+        }
+
+        if (potential_conflicts.length > 0) {
+            html += `
+            <h6 class="mt-4"><i class="fas fa-exclamation-triangle text-warning"></i> 潜在冲突 (${potential_conflicts.length})</h6>
+            <div class="table-responsive">
+                <table class="table table-sm table-warning">
+                    <thead>
+                        <tr>
+                            <th>时间</th>
+                            <th>教师</th>
+                            <th>学生</th>
+                            <th>科目</th>
+                            <th>冲突原因</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+        `;
+
+            potential_conflicts.forEach(conflict => {
+                const startTime = new Date(conflict.start_time).toLocaleString('zh-CN');
+                html += `
+                <tr>
+                    <td>${startTime}</td>
+                    <td>${conflict.teacher}</td>
+                    <td>${conflict.student}</td>
+                    <td>${conflict.subject}</td>
+                    <td>${conflict.conflicts.join('; ')}</td>
+                </tr>
+            `;
+            });
+
+            html += `
+                    </tbody>
+                </table>
+            </div>
+        `;
+        }
+
+        contentDiv.innerHTML = html;
+        previewDiv.style.display = 'block';
+    }
+
+    function displayError(message) {
+        const statusDiv = document.getElementById('schedulerStatus');
+        statusDiv.innerHTML = `
+        <div class="alert alert-danger">
+            <i class="fas fa-exclamation-triangle"></i> ${message}
+        </div>
+    `;
+    }
+</script>
+{% endblock %}

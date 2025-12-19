@@ -1,0 +1,321 @@
+{% extends "base.html" %}
+
+{% block title %}添加课程会话{% endblock %}
+
+{% block extra_css %}
+<style>
+    .student-selection-container li {
+        margin-bottom: 0.25rem;
+    }
+
+    .student-selection-container input[type="checkbox"] {
+        margin-right: 0.5rem;
+    }
+
+    .student-selection-container label {
+        margin-bottom: 0;
+        font-weight: normal;
+    }
+
+    .conflict-alert {
+        background-color: #f8d7da;
+        border: 1px solid #f5c6cb;
+        color: #721c24;
+        padding: 0.75rem;
+        border-radius: 0.25rem;
+        margin-bottom: 1rem;
+    }
+
+    .warning-alert {
+        background-color: #fff3cd;
+        border: 1px solid #ffeaa7;
+        color: #856404;
+        padding: 0.75rem;
+        border-radius: 0.25rem;
+        margin-bottom: 1rem;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<h1 class="my-4">添加课程会话</h1>
+
+<div class="alert alert-info">
+    <i class="fas fa-info-circle"></i>
+    <strong>说明：</strong>
+    <ul class="mb-0 mt-2">
+        <li>课程会话可以包含多个学生，支持小组课和班级课</li>
+        <li>系统会自动检测教师、教室和学生的冲突</li>
+        <li>学生冲突仅作为警告，不会阻止创建课程</li>
+        <li>教师和教室冲突是硬性限制，必须解决后才能创建</li>
+    </ul>
+</div>
+
+<form method="POST" action="{{ url_for('main.add_class_session') }}" id="classSessionForm">
+    {{ form.hidden_tag() }}
+
+    <div class="row">
+        <div class="col-md-6">
+            <div class="form-group">
+                {{ form.teacher_id.label(class="form-label") }}
+                {{ form.teacher_id(class="form-control") }}
+                {% if form.teacher_id.errors %}
+                <div class="text-danger">
+                    {% for error in form.teacher_id.errors %}
+                    <small>{{ error }}</small>
+                    {% endfor %}
+                </div>
+                {% endif %}
+            </div>
+        </div>
+        <div class="col-md-6">
+            <div class="form-group">
+                {{ form.classroom_id.label(class="form-label") }}
+                {{ form.classroom_id(class="form-control", id="classroomSelect") }}
+                {% if form.classroom_id.errors %}
+                <div class="text-danger">
+                    {% for error in form.classroom_id.errors %}
+                    <small>{{ error }}</small>
+                    {% endfor %}
+                </div>
+                {% endif %}
+                <div id="capacityInfo" class="mt-2" style="display: none;">
+                    <small id="capacityText" class="form-text"></small>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="row">
+        <div class="col-md-6">
+            <div class="form-group">
+                {{ form.subject_id.label(class="form-label") }}
+                {{ form.subject_id(class="form-control") }}
+                {% if form.subject_id.errors %}
+                <div class="text-danger">
+                    {% for error in form.subject_id.errors %}
+                    <small>{{ error }}</small>
+                    {% endfor %}
+                </div>
+                {% endif %}
+            </div>
+        </div>
+        <div class="col-md-6">
+            <div class="form-group">
+                {{ form.max_students.label(class="form-label") }}
+                {{ form.max_students(class="form-control") }}
+                {% if form.max_students.errors %}
+                <div class="text-danger">
+                    {% for error in form.max_students.errors %}
+                    <small>{{ error }}</small>
+                    {% endfor %}
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
+    <div class="row">
+        <div class="col-md-6">
+            <div class="form-group">
+                {{ form.start_time.label(class="form-label") }}
+                {{ form.start_time(class="form-control") }}
+                {% if form.start_time.errors %}
+                <div class="text-danger">
+                    {% for error in form.start_time.errors %}
+                    <small>{{ error }}</small>
+                    {% endfor %}
+                </div>
+                {% endif %}
+            </div>
+        </div>
+        <div class="col-md-6">
+            <div class="form-group">
+                {{ form.end_time.label(class="form-label") }}
+                {{ form.end_time(class="form-control") }}
+                {% if form.end_time.errors %}
+                <div class="text-danger">
+                    {% for error in form.end_time.errors %}
+                    <small>{{ error }}</small>
+                    {% endfor %}
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
+    <div class="form-group">
+        {{ form.student_ids.label(class="form-label") }}
+        <small class="form-text text-muted">必须至少选择一名学生参加课程（支持小组课）</small>
+        <div class="student-selection-container"
+            style="max-height: 200px; overflow-y: auto; border: 1px solid #ced4da; border-radius: 0.25rem; padding: 0.5rem;">
+            <ul class="list-unstyled mb-0">
+                {{ form.student_ids() }}
+            </ul>
+        </div>
+        {% if form.student_ids.errors %}
+        <div class="text-danger">
+            {% for error in form.student_ids.errors %}
+            <small>{{ error }}</small>
+            {% endfor %}
+        </div>
+        {% endif %}
+    </div>
+
+    <div class="row">
+        <div class="col-md-6">
+            <div class="form-group">
+                {{ form.priority.label(class="form-label") }}
+                {{ form.priority(class="form-control") }}
+            </div>
+        </div>
+        <div class="col-md-6">
+            <div class="form-group">
+                {{ form.fee.label(class="form-label") }}
+                {{ form.fee(class="form-control") }}
+            </div>
+        </div>
+    </div>
+
+    <div class="form-group">
+        {{ form.notes.label(class="form-label") }}
+        {{ form.notes(class="form-control", rows=3) }}
+        {% if form.notes.errors %}
+        <div class="text-danger">
+            {% for error in form.notes.errors %}
+            <small>{{ error }}</small>
+            {% endfor %}
+        </div>
+        {% endif %}
+    </div>
+
+    <div class="form-group">
+        <div class="form-check">
+            {{ form.is_repeating(class="form-check-input") }}
+            {{ form.is_repeating.label(class="form-check-label") }}
+        </div>
+    </div>
+
+    <div id="repeatOptions" style="display: none;">
+        <div class="row">
+            <div class="col-md-6">
+                <div class="form-group">
+                    {{ form.repeat_days.label(class="form-label") }}
+                    {{ form.repeat_days(class="form-control") }}
+                    {% if form.repeat_days.errors %}
+                    <div class="text-danger">
+                        {% for error in form.repeat_days.errors %}
+                        <small>{{ error }}</small>
+                        {% endfor %}
+                    </div>
+                    {% endif %}
+                </div>
+            </div>
+            <div class="col-md-6">
+                <div class="form-group">
+                    {{ form.repeat_end_date.label(class="form-label") }}
+                    {{ form.repeat_end_date(class="form-control") }}
+                    {% if form.repeat_end_date.errors %}
+                    <div class="text-danger">
+                        {% for error in form.repeat_end_date.errors %}
+                        <small>{{ error }}</small>
+                        {% endfor %}
+                    </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="form-group mt-4">
+        <button type="button" class="btn btn-secondary" onclick="checkConflicts()">检查冲突</button>
+        <button type="submit" class="btn btn-primary ml-2">创建课程会话</button>
+        <a href="{{ url_for('main.schedules') }}" class="btn btn-secondary ml-2">取消</a>
+    </div>
+</form>
+
+<!-- Conflict Check Results -->
+<div id="conflictResults" style="display: none;">
+    <h5>冲突检查结果：</h5>
+    <div id="conflictContent"></div>
+</div>
+
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    $(document).ready(function () {
+        // Toggle repeat options
+        $('#is_repeating').change(function () {
+            if ($(this).is(':checked')) {
+                $('#repeatOptions').show();
+                $('#repeat_days').prop('required', true);
+                $('#repeat_end_date').prop('required', true);
+            } else {
+                $('#repeatOptions').hide();
+                $('#repeat_days').prop('required', false);
+                $('#repeat_end_date').prop('required', false);
+            }
+        });
+
+        // Show classroom capacity info
+        $('#classroomSelect').change(function () {
+            const classroomId = $(this).val();
+            if (classroomId) {
+                // This would typically make an AJAX call to get capacity info
+                $('#capacityInfo').show();
+                $('#capacityText').text('正在加载容量信息...');
+            } else {
+                $('#capacityInfo').hide();
+            }
+        });
+    });
+
+    function checkConflicts() {
+        const formData = new FormData(document.getElementById('classSessionForm'));
+
+        // Convert form data to JSON
+        const data = {
+            teacher_id: formData.get('teacher_id'),
+            classroom_id: formData.get('classroom_id'),
+            student_ids: $('#student_ids').val() || [],
+            start_time: formData.get('start_time'),
+            end_time: formData.get('end_time')
+        };
+
+        fetch('/api/class-session/check-conflicts', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+            },
+            body: JSON.stringify(data)
+        })
+            .then(response => response.json())
+            .then(result => {
+                displayConflictResults(result);
+            })
+            .catch(error => {
+                console.error('Error:', error);
+                alert('检查冲突时发生错误');
+            });
+    }
+
+    function displayConflictResults(result) {
+        const resultsDiv = $('#conflictResults');
+        const contentDiv = $('#conflictContent');
+
+        contentDiv.empty();
+
+        if (result.has_conflicts) {
+            resultsDiv.show();
+            result.conflicts.forEach(conflict => {
+                const alertClass = conflict.type === 'student' ? 'warning-alert' : 'conflict-alert';
+                contentDiv.append(`<div class="${alertClass}">${conflict.message}</div>`);
+            });
+        } else {
+            resultsDiv.show();
+            contentDiv.append('<div class="alert alert-success">未发现任何冲突</div>');
+        }
+    }
+</script>
+{% endblock %}

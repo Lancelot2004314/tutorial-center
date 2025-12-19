@@ -1,0 +1,272 @@
+{% extends "base.html" %}
+
+{% block title %}教室可用性查询{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <div class="row">
+        <div class="col-12">
+            <!-- 页面标题 -->
+            <div class="d-flex justify-content-between align-items-center mb-4">
+                <h1 class="mb-0">
+                    <i class="fas fa-search text-primary"></i>
+                    教室可用性查询
+                </h1>
+                <a href="{{ url_for('main.list_classrooms') }}" class="btn btn-secondary">
+                    <i class="fas fa-arrow-left"></i> 返回教室列表
+                </a>
+            </div>
+
+            <!-- 搜索表单 -->
+            <div class="card mb-4">
+                <div class="card-header bg-primary text-white">
+                    <h5 class="mb-0"><i class="fas fa-calendar-check"></i> 时间段查询</h5>
+                </div>
+                <div class="card-body">
+                    <form method="post" action="{{ url_for('main.classroom_availability') }}">
+                        <div class="row">
+                            <div class="col-md-4">
+                                <div class="mb-3">
+                                    <label for="date" class="form-label">选择日期</label>
+                                    <input type="date" class="form-control" id="date" name="date" 
+                                           value="{{ request.form.get('date', '') }}" required>
+                                </div>
+                            </div>
+                            <div class="col-md-3">
+                                <div class="mb-3">
+                                    <label for="time_start" class="form-label">开始时间</label>
+                                    <input type="time" class="form-control" id="time_start" name="time_start" 
+                                           value="{{ request.form.get('time_start', '') }}" required>
+                                </div>
+                            </div>
+                            <div class="col-md-3">
+                                <div class="mb-3">
+                                    <label for="time_end" class="form-label">结束时间</label>
+                                    <input type="time" class="form-control" id="time_end" name="time_end" 
+                                           value="{{ request.form.get('time_end', '') }}" required>
+                                </div>
+                            </div>
+                            <div class="col-md-2">
+                                <div class="mb-3">
+                                    <label class="form-label">&nbsp;</label>
+                                    <button type="submit" class="btn btn-primary w-100">
+                                        <i class="fas fa-search"></i> 查询
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <!-- 示例提示 -->
+                        <div class="mt-2">
+                            <small class="text-muted">
+                                <i class="fas fa-info-circle"></i> 
+                                例如：日期选择 "2025-07-16"，时间段 "15:00" 到 "17:00"
+                            </small>
+                        </div>
+                    </form>
+                </div>
+            </div>
+
+            <!-- 错误消息 -->
+            {% if error_message %}
+            <div class="alert alert-danger" role="alert">
+                <i class="fas fa-exclamation-triangle"></i> {{ error_message }}
+            </div>
+            {% endif %}
+
+            <!-- 搜索结果 -->
+            {% if search_results %}
+            <div class="card">
+                <div class="card-header bg-info text-white">
+                    <h5 class="mb-0">
+                        <i class="fas fa-clock"></i> 
+                        查询结果：{{ search_results.date.strftime('%Y年%m月%d日') }} 
+                        {{ search_results.start_time.strftime('%H:%M') }} - {{ search_results.end_time.strftime('%H:%M') }}
+                        <small>({{ search_duration|int }}分钟)</small>
+                    </h5>
+                </div>
+                <div class="card-body">
+                    <div class="row">
+                        <!-- 可用教室 -->
+                        <div class="col-md-6">
+                            <div class="card border-success">
+                                <div class="card-header bg-success text-white">
+                                    <h6 class="mb-0">
+                                        <i class="fas fa-check-circle"></i> 
+                                        可用教室 ({{ search_results.available|length }})
+                                    </h6>
+                                </div>
+                                <div class="card-body">
+                                    {% if search_results.available %}
+                                    <div class="row">
+                                        {% for classroom in search_results.available %}
+                                        <div class="col-lg-6 mb-3">
+                                            <div class="card border-success h-100">
+                                                <div class="card-body">
+                                                    <h6 class="card-title text-success">
+                                                        <i class="fas fa-door-open"></i> {{ classroom.name }}
+                                                    </h6>
+                                                    <div class="small text-muted">
+                                                        {% if classroom.capacity %}
+                                                        <div><i class="fas fa-users"></i> 容量: {{ classroom.capacity }}人</div>
+                                                        {% endif %}
+                                                        {% if classroom.location %}
+                                                        <div><i class="fas fa-map-marker-alt"></i> 位置: {{ classroom.location }}</div>
+                                                        {% endif %}
+                                                        <!-- 设备信息 -->
+                                                        <div class="mt-2">
+                                                            {% if classroom.has_projector %}<span class="badge bg-primary me-1">投影机</span>{% endif %}
+                                                            {% if classroom.has_computer %}<span class="badge bg-success me-1">电脑</span>{% endif %}
+                                                            {% if classroom.has_whiteboard %}<span class="badge bg-info me-1">白板</span>{% endif %}
+                                                            {% if classroom.has_air_conditioning %}<span class="badge bg-warning me-1">空调</span>{% endif %}
+                                                        </div>
+                                                    </div>
+                                                    <div class="mt-2">
+                                                        <a href="{{ url_for('main.classroom_schedule', classroom_id=classroom.id) }}" 
+                                                           class="btn btn-outline-success btn-sm">
+                                                            <i class="fas fa-calendar"></i> 查看课表
+                                                        </a>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </div>
+                                        {% endfor %}
+                                    </div>
+                                    {% else %}
+                                    <div class="text-center text-muted py-3">
+                                        <i class="fas fa-times-circle fa-2x mb-2"></i>
+                                        <p>该时间段暂无可用教室</p>
+                                    </div>
+                                    {% endif %}
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- 已占用教室 -->
+                        <div class="col-md-6">
+                            <div class="card border-danger">
+                                <div class="card-header bg-danger text-white">
+                                    <h6 class="mb-0">
+                                        <i class="fas fa-times-circle"></i> 
+                                        已占用教室 ({{ search_results.occupied|length }})
+                                    </h6>
+                                </div>
+                                <div class="card-body">
+                                    {% if search_results.occupied %}
+                                    <div class="row">
+                                        {% for item in search_results.occupied %}
+                                        <div class="col-lg-6 mb-3">
+                                            <div class="card border-danger h-100">
+                                                <div class="card-body">
+                                                    <h6 class="card-title text-danger">
+                                                        <i class="fas fa-door-closed"></i> {{ item.classroom.name }}
+                                                    </h6>
+                                                    <div class="small text-muted mb-2">
+                                                        {% if item.classroom.capacity %}
+                                                        <div><i class="fas fa-users"></i> 容量: {{ item.classroom.capacity }}人</div>
+                                                        {% endif %}
+                                                        {% if item.classroom.location %}
+                                                        <div><i class="fas fa-map-marker-alt"></i> 位置: {{ item.classroom.location }}</div>
+                                                        {% endif %}
+                                                    </div>
+                                                    
+                                                    <!-- 冲突的课程安排 -->
+                                                    <div class="mt-2">
+                                                        <h6 class="text-danger mb-2">冲突课程：</h6>
+                                                        {% for schedule in item.schedules %}
+                                                        <div class="border-start border-danger ps-2 mb-2">
+                                                            <div class="small">
+                                                                <strong>{{ schedule.start_time.strftime('%H:%M') }} - {{ schedule.end_time.strftime('%H:%M') }}</strong>
+                                                            </div>
+                                                            <div class="small text-muted">
+                                                                {% if schedule.subject %}{{ schedule.grade_subject_display }}{% endif %}
+                                                                {% if schedule.teacher %} | {{ schedule.teacher.name }}{% endif %}
+                                                                {% if schedule.student %} | {{ schedule.student.name }}{% endif %}
+                                                            </div>
+                                                        </div>
+                                                        {% endfor %}
+                                                    </div>
+                                                    
+                                                    <div class="mt-2">
+                                                        <a href="{{ url_for('main.classroom_schedule', classroom_id=item.classroom.id) }}" 
+                                                           class="btn btn-outline-danger btn-sm">
+                                                            <i class="fas fa-calendar"></i> 查看课表
+                                                        </a>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </div>
+                                        {% endfor %}
+                                    </div>
+                                    {% else %}
+                                    <div class="text-center text-muted py-3">
+                                        <i class="fas fa-check-circle fa-2x mb-2"></i>
+                                        <p>该时间段没有教室被占用</p>
+                                    </div>
+                                    {% endif %}
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 统计摘要 -->
+                    <div class="row mt-4">
+                        <div class="col-12">
+                            <div class="alert alert-info">
+                                <h6><i class="fas fa-chart-bar"></i> 统计摘要</h6>
+                                <div class="row">
+                                    <div class="col-md-3">
+                                        <strong>总教室数：</strong> {{ (search_results.available|length) + (search_results.occupied|length) }}
+                                    </div>
+                                    <div class="col-md-3">
+                                        <strong>可用教室：</strong> <span class="text-success">{{ search_results.available|length }}</span>
+                                    </div>
+                                    <div class="col-md-3">
+                                        <strong>已占用教室：</strong> <span class="text-danger">{{ search_results.occupied|length }}</span>
+                                    </div>
+                                    <div class="col-md-3">
+                                        <strong>可用率：</strong> 
+                                        {% set total = (search_results.available|length) + (search_results.occupied|length) %}
+                                        {% if total > 0 %}
+                                        <span class="text-primary">{{ "%.1f"|format((search_results.available|length / total * 100)) }}%</span>
+                                        {% else %}
+                                        <span class="text-muted">0%</span>
+                                        {% endif %}
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+<script>
+// 自动设置默认时间
+document.addEventListener('DOMContentLoaded', function() {
+    // 如果没有设置日期，默认设置为今天
+    const dateInput = document.getElementById('date');
+    if (!dateInput.value) {
+        const today = new Date();
+        const yyyy = today.getFullYear();
+        const mm = String(today.getMonth() + 1).padStart(2, '0');
+        const dd = String(today.getDate()).padStart(2, '0');
+        dateInput.value = `${yyyy}-${mm}-${dd}`;
+    }
+    
+    // 如果没有设置时间，提供默认值
+    const timeStartInput = document.getElementById('time_start');
+    const timeEndInput = document.getElementById('time_end');
+    if (!timeStartInput.value) {
+        timeStartInput.value = '15:00';
+    }
+    if (!timeEndInput.value) {
+        timeEndInput.value = '17:00';
+    }
+});
+</script>
+
+{% endblock %} 

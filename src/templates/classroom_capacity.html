@@ -1,0 +1,396 @@
+{% extends "base.html" %}
+
+{% block title %}教室容量管理{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <div class="row">
+        <div class="col-12">
+            <!-- 页面标题 -->
+            <div class="d-flex justify-content-between align-items-center mb-4">
+                <h1 class="mb-0">
+                    <i class="fas fa-clock text-primary"></i>
+                    教室容量管理: {{ classroom.name }}
+                </h1>
+                <div>
+                    <a href="{{ url_for('main.list_classrooms') }}" class="btn btn-secondary me-2">
+                        <i class="fas fa-arrow-left"></i> 返回教室列表
+                    </a>
+                    <a href="{{ url_for('main.edit_classroom', classroom_id=classroom.id) }}" class="btn btn-info">
+                        <i class="fas fa-edit"></i> 編輯教室
+                    </a>
+                </div>
+            </div>
+
+            <!-- 教室基本信息 -->
+            <div class="card mb-4">
+                <div class="card-header bg-light">
+                    <h5 class="mb-0"><i class="fas fa-info-circle"></i> 教室基本信息</h5>
+                </div>
+                <div class="card-body">
+                    <div class="row">
+                        <div class="col-md-3">
+                            <strong>教室名稱:</strong> {{ classroom.name }}
+                        </div>
+                        <div class="col-md-3">
+                            <strong>位置:</strong> {{ classroom.location or '未設置' }}
+                        </div>
+                        <div class="col-md-3">
+                            <strong>默認並行容量:</strong> {{ classroom.default_capacity }} 個課程
+                        </div>
+                        <div class="col-md-3">
+                            <strong>狀態:</strong>
+                            <span
+                                class="badge bg-{{ 'success' if classroom.status == 'active' else 'warning' if classroom.status == 'maintenance' else 'secondary' }}">
+                                {{ classroom.status_display }}
+                            </span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 时段容量配置 -->
+            <div class="card">
+                <div class="card-header bg-primary text-white d-flex justify-content-between align-items-center">
+                    <h5 class="mb-0"><i class="fas fa-calendar-alt"></i> 时段容量配置</h5>
+                    <button type="button" class="btn btn-light btn-sm" onclick="showAddCapacityModal()">
+                        <i class="fas fa-plus"></i> 添加时段配置
+                    </button>
+                </div>
+                <div class="card-body">
+                    <!-- 现有配置列表 -->
+                    <div id="capacityList">
+                        {% for capacity in classroom.time_capacities %}
+                        <div class="capacity-item border rounded p-3 mb-3" data-id="{{ capacity.id }}">
+                            <div class="row align-items-center">
+                                <div class="col-md-2">
+                                    <strong>{{ capacity.weekday_display }}</strong>
+                                </div>
+                                <div class="col-md-3">
+                                    <span class="badge bg-info">{{ capacity.start_time_display }} - {{
+                                        capacity.end_time_display }}</span>
+                                </div>
+                                <div class="col-md-2">
+                                    <span class="badge bg-success">容量: {{ capacity.capacity }}</span>
+                                </div>
+                                <div class="col-md-3">
+                                    <small class="text-muted">
+                                        更新時間: {{ capacity.updated_at.strftime('%Y-%m-%d %H:%M') if capacity.updated_at
+                                        else '未知' }}
+                                    </small>
+                                </div>
+                                <div class="col-md-2 text-end">
+                                    <button type="button" class="btn btn-sm btn-outline-primary me-2"
+                                        onclick="editCapacity({{ capacity.id }}, {{ capacity.weekday }}, '{{ capacity.start_time_display }}', '{{ capacity.end_time_display }}', {{ capacity.capacity }})">
+                                        <i class="fas fa-edit"></i> 編輯
+                                    </button>
+                                    <button type="button" class="btn btn-sm btn-outline-danger"
+                                        onclick="deleteCapacity({{ capacity.id }})">
+                                        <i class="fas fa-trash"></i> 刪除
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                        {% endfor %}
+                    </div>
+
+                    {% if not classroom.time_capacities %}
+                    <div class="text-center text-muted py-5">
+                        <i class="fas fa-calendar-plus fa-3x mb-3"></i>
+                        <h5>暂無时段容量配置</h5>
+                        <p>添加特定时间段的容量覆盖配置，可以为不同时段设置不同的并行容量限制。</p>
+                        <button type="button" class="btn btn-primary" onclick="showAddCapacityModal()">
+                            <i class="fas fa-plus"></i> 添加第一个配置
+                        </button>
+                    </div>
+                    {% endif %}
+                </div>
+            </div>
+
+            <!-- 时间轴视图 -->
+            <div class="card mt-4">
+                <div class="card-header bg-info text-white">
+                    <h5 class="mb-0"><i class="fas fa-chart-line"></i> 周容量时间轴</h5>
+                </div>
+                <div class="card-body">
+                    <div id="timelineContainer">
+                        <!-- 时间轴将通过JavaScript动态生成 -->
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 添加/编辑容量配置模态框 -->
+<div class="modal fade" id="capacityModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="capacityModalTitle">添加时段容量配置</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form id="capacityForm">
+                <div class="modal-body">
+                    <input type="hidden" id="capacityId" value="">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+                    <div class="mb-3">
+                        <label for="weekday" class="form-label">星期 <span class="text-danger">*</span></label>
+                        <select class="form-select" id="weekday" name="weekday" required>
+                            <option value="">请选择星期</option>
+                            <option value="0">星期一</option>
+                            <option value="1">星期二</option>
+                            <option value="2">星期三</option>
+                            <option value="3">星期四</option>
+                            <option value="4">星期五</option>
+                            <option value="5">星期六</option>
+                            <option value="6">星期日</option>
+                        </select>
+                        <div class="invalid-feedback">请选择星期</div>
+                    </div>
+
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label for="startTime" class="form-label">开始时间 <span class="text-danger">*</span></label>
+                            <input type="time" class="form-control" id="startTime" name="start_time" required>
+                            <div class="invalid-feedback">请选择开始时间</div>
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label for="endTime" class="form-label">结束时间 <span class="text-danger">*</span></label>
+                            <input type="time" class="form-control" id="endTime" name="end_time" required>
+                            <div class="invalid-feedback">请选择结束时间</div>
+                        </div>
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="capacity" class="form-label">并行容量 <span class="text-danger">*</span></label>
+                        <input type="number" class="form-control" id="capacity" name="capacity" min="1" max="50"
+                            required placeholder="例如：3">
+                        <div class="form-text">该时段内可同时安排的课程数量</div>
+                        <div class="invalid-feedback">请输入有效的容量数值</div>
+                    </div>
+
+                    <div id="conflictAlert" class="alert alert-warning" style="display: none;">
+                        <i class="fas fa-exclamation-triangle"></i>
+                        <span id="conflictMessage"></span>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+                    <button type="submit" class="btn btn-primary" id="saveCapacityBtn">
+                        <i class="fas fa-save"></i> 保存
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<style>
+    .capacity-item:hover {
+        background-color: #f8f9fa;
+        border-color: #dee2e6;
+    }
+
+    .timeline-day {
+        border: 1px solid #dee2e6;
+        border-radius: 5px;
+        padding: 10px;
+        margin-bottom: 10px;
+        background-color: #f8f9fa;
+    }
+
+    .timeline-slot {
+        height: 30px;
+        border-radius: 3px;
+        margin: 2px 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 0.8rem;
+        color: white;
+        font-weight: bold;
+    }
+
+    .slot-default {
+        background-color: #6c757d;
+    }
+
+    .slot-configured {
+        background-color: #007bff;
+    }
+
+    .time-label {
+        font-size: 0.7rem;
+        color: #6c757d;
+        text-align: center;
+        margin-top: 5px;
+    }
+</style>
+
+<script>
+    let editingCapacityId = null;
+
+    // 显示添加容量配置模态框
+    function showAddCapacityModal() {
+        editingCapacityId = null;
+        document.getElementById('capacityModalTitle').textContent = '添加时段容量配置';
+        document.getElementById('capacityForm').reset();
+        document.getElementById('capacityId').value = '';
+        document.getElementById('conflictAlert').style.display = 'none';
+
+        const modal = new bootstrap.Modal(document.getElementById('capacityModal'));
+        modal.show();
+    }
+
+    // 编辑容量配置
+    function editCapacity(id, weekday, startTime, endTime, capacity) {
+        editingCapacityId = id;
+        document.getElementById('capacityModalTitle').textContent = '編輯时段容量配置';
+        document.getElementById('capacityId').value = id;
+        document.getElementById('weekday').value = weekday;
+        document.getElementById('startTime').value = startTime.replace(':', '');
+        document.getElementById('endTime').value = endTime.replace(':', '');
+        document.getElementById('capacity').value = capacity;
+        document.getElementById('conflictAlert').style.display = 'none';
+
+        const modal = new bootstrap.Modal(document.getElementById('capacityModal'));
+        modal.show();
+    }
+
+    // 删除容量配置
+    function deleteCapacity(id) {
+        if (confirm('確定要刪除這個時段容量配置嗎？')) {
+            fetch(`/api/classroom-capacity/${id}`, {
+                method: 'DELETE',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRFToken': document.querySelector('[name="csrf_token"]').value
+                }
+            })
+                .then(response => response.json())
+                .then(data => {
+                    if (data.success) {
+                        location.reload();
+                    } else {
+                        alert('刪除失敗：' + (data.error || '未知錯誤'));
+                    }
+                })
+                .catch(error => {
+                    console.error('Error:', error);
+                    alert('刪除失敗，請稍後再試');
+                });
+        }
+    }
+
+    // 表单提交处理
+    document.getElementById('capacityForm').addEventListener('submit', function (e) {
+        e.preventDefault();
+
+        const formData = new FormData(this);
+        const data = Object.fromEntries(formData);
+
+        // 转换时间格式
+        if (data.start_time) {
+            data.start_time = data.start_time.replace(':', '');
+        }
+        if (data.end_time) {
+            data.end_time = data.end_time.replace(':', '');
+        }
+
+        data.classroom_id = {{ classroom.id }
+    };
+
+    const url = editingCapacityId ?
+        `/api/classroom-capacity/${editingCapacityId}` :
+        '/api/classroom-capacity';
+    const method = editingCapacityId ? 'PUT' : 'POST';
+
+    fetch(url, {
+        method: method,
+        headers: {
+            'Content-Type': 'application/json',
+            'X-CSRFToken': data.csrf_token
+        },
+        body: JSON.stringify(data)
+    })
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                location.reload();
+            } else {
+                if (data.error && data.error.includes('重叠')) {
+                    document.getElementById('conflictAlert').style.display = 'block';
+                    document.getElementById('conflictMessage').textContent = data.error;
+                } else {
+                    alert('保存失敗：' + (data.error || '未知錯誤'));
+                }
+            }
+        })
+        .catch(error => {
+            console.error('Error:', error);
+            alert('保存失敗，請稍後再試');
+        });
+    });
+
+    // 生成时间轴视图
+    function generateTimeline() {
+        const container = document.getElementById('timelineContainer');
+        const weekdays = ['星期一', '星期二', '星期三', '星期四', '星期五', '星期六', '星期日'];
+
+        let html = '';
+
+        weekdays.forEach((dayName, weekday) => {
+            html += `
+                <div class="timeline-day">
+                    <h6>${dayName}</h6>
+                    <div class="timeline-slots" id="timeline-${weekday}">
+            `;
+
+            // 生成24小时的时间槽
+            for (let hour = 0; hour < 24; hour++) {
+                const hourStr = hour.toString().padStart(2, '0') + ':00';
+                const configuredCapacity = getConfiguredCapacity(weekday, hour);
+
+                html += `
+                    <div class="timeline-slot ${configuredCapacity ? 'slot-configured' : 'slot-default'}"
+                         title="${hourStr} - 容量: ${configuredCapacity || {{ classroom.default_capacity }
+            }
+        }">
+                        ${ configuredCapacity || {{ classroom.default_capacity }}}
+                    </div >
+        `;
+            }
+
+            html += `
+                    </div >
+        <div class="time-label">00:00 - 24:00</div>
+                </div >
+            `;
+        });
+
+        container.innerHTML = html;
+    }
+
+    // 获取指定时间段的配置容量
+    function getConfiguredCapacity(weekday, hour) {
+        const capacities = {{ classroom.time_capacities | tojson }};
+        const minute = hour * 60;
+
+        for (const capacity of capacities) {
+            if (capacity.weekday === weekday &&
+                capacity.start_minute <= minute &&
+                capacity.end_minute > minute) {
+                return capacity.capacity;
+            }
+        }
+        return null;
+    }
+
+    // 页面加载完成后生成时间轴
+    document.addEventListener('DOMContentLoaded', function() {
+        generateTimeline();
+    });
+</script>
+{% endblock %}

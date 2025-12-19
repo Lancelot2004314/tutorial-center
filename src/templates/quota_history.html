@@ -1,0 +1,200 @@
+{% extends "base.html" %}
+
+{% block title %}课时使用历史 - {{ student.name }}{% endblock %}
+
+{% block content %}
+<div class="container mt-4">
+    <!-- 页面标题 -->
+    <div class="row mb-4">
+        <div class="col-12">
+            <h2>
+                <i class="fas fa-history"></i>
+                课时使用历史 - <span class="text-primary">{{ student.name }}</span>
+            </h2>
+            <nav aria-label="breadcrumb">
+                <ol class="breadcrumb">
+                    <li class="breadcrumb-item">
+                        <a href="{{ url_for('main.list_students') }}">学生管理</a>
+                    </li>
+                    <li class="breadcrumb-item">
+                        <a href="{{ url_for('main.manage_student_quota', student_id=student.id) }}">课时管理</a>
+                    </li>
+                    <li class="breadcrumb-item active">使用历史</li>
+                </ol>
+            </nav>
+        </div>
+    </div>
+
+    <!-- 课时统计概览 -->
+    <div class="row mb-4">
+        <div class="col-md-3">
+            <div class="card text-center">
+                <div class="card-body">
+                    <h4 class="text-primary">{{ student.total_quota or 0 }}</h4>
+                    <p class="text-muted">总课时</p>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card text-center">
+                <div class="card-body">
+                    <h4 class="text-warning">{{ student.used_quota or 0 }}</h4>
+                    <p class="text-muted">已用课时</p>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card text-center">
+                <div class="card-body">
+                    <h4 class="text-success">{{ student.remaining_quota }}</h4>
+                    <p class="text-muted">剩余课时</p>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card text-center">
+                <div class="card-body">
+                    <h4 class="text-info">{{ schedules|length }}</h4>
+                    <p class="text-muted">总课程数</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 课程历史记录 -->
+    <div class="card">
+        <div class="card-header">
+            <h5><i class="fas fa-list"></i> 课程记录</h5>
+        </div>
+        <div class="card-body">
+            {% if schedules %}
+            <div class="table-responsive">
+                <table class="table table-striped table-hover">
+                    <thead class="thead-dark">
+                        <tr>
+                            <th>日期时间</th>
+                            <th>科目</th>
+                            <th>教师</th>
+                            <th>教室</th>
+                            <th>状态</th>
+                            <th>课时消耗</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for schedule in schedules %}
+                        <tr>
+                            <td>
+                                <div>
+                                    <strong>{{ schedule.start_time.strftime('%Y-%m-%d') }}</strong>
+                                </div>
+                                <small class="text-muted">
+                                    {{ schedule.start_time.strftime('%H:%M') }} -
+                                    {{ schedule.end_time.strftime('%H:%M') }}
+                                </small>
+                            </td>
+                            <td>
+                                <span class="badge badge-primary">
+                                    {{ schedule.grade_subject_display if schedule.subject else '未设定' }}
+                                </span>
+                            </td>
+                            <td>
+                                <i class="fas fa-user"></i>
+                                {{ schedule.teacher.name if schedule.teacher else '未设定' }}
+                            </td>
+                            <td>
+                                <i class="fas fa-door-open"></i>
+                                {{ schedule.classroom.name if schedule.classroom else '未设定' }}
+                            </td>
+                            <td>
+                                {% set now = moment() %}
+                                {% if schedule.end_time < now %} <span class="badge badge-success">
+                                    <i class="fas fa-check"></i> 已完成
+                                    </span>
+                                    {% elif schedule.start_time <= now <=schedule.end_time %} <span
+                                        class="badge badge-warning">
+                                        <i class="fas fa-clock"></i> 进行中
+                                        </span>
+                                        {% else %}
+                                        <span class="badge badge-info">
+                                            <i class="fas fa-calendar"></i> 待上课
+                                        </span>
+                                        {% endif %}
+                            </td>
+                            <td>
+                                {% set now = moment() %}
+                                {% if schedule.end_time < now %} <span class="text-danger">-1</span>
+                                    {% else %}
+                                    <span class="text-muted">0</span>
+                                    {% endif %}
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% else %}
+            <div class="text-center py-5">
+                <i class="fas fa-calendar-times fa-3x text-muted mb-3"></i>
+                <h5 class="text-muted">暂无课程记录</h5>
+                <p class="text-muted">该学生还没有安排任何课程</p>
+                <a href="{{ url_for('main.add_schedule') }}" class="btn btn-primary">
+                    <i class="fas fa-plus"></i> 添加课程
+                </a>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+
+    <!-- 操作按钮 -->
+    <div class="row mt-4">
+        <div class="col-12 text-center">
+            <a href="{{ url_for('main.manage_student_quota', student_id=student.id) }}" class="btn btn-primary">
+                <i class="fas fa-edit"></i> 管理课时额度
+            </a>
+            <a href="{{ url_for('main.list_students') }}" class="btn btn-secondary">
+                <i class="fas fa-arrow-left"></i> 返回学生列表
+            </a>
+            <a href="{{ url_for('main.student_schedule', student_id=student.id) }}" class="btn btn-info">
+                <i class="fas fa-calendar"></i> 查看课程表
+            </a>
+        </div>
+    </div>
+</div>
+
+<style>
+    .card {
+        border: none;
+        box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+        margin-bottom: 20px;
+    }
+
+    .table th {
+        border-top: none;
+        font-weight: 600;
+    }
+
+    .badge {
+        font-size: 0.8em;
+    }
+
+    .btn {
+        margin: 0 5px;
+    }
+
+    .fa-3x {
+        font-size: 3em;
+    }
+</style>
+
+<script>
+    // 添加当前时间的JavaScript函数
+    function moment() {
+        return new Date();
+    }
+
+    // 确保时间比较在客户端正常工作
+    document.addEventListener('DOMContentLoaded', function () {
+        // 可以在这里添加额外的客户端逻辑
+    });
+</script>
+{% endblock %}

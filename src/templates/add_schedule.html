@@ -1,0 +1,532 @@
+{% extends "base.html" %}
+
+{% block title %}添加课程安排{% endblock %}
+
+{% block extra_css %}
+<style>
+    .student-selection-container li {
+        margin-bottom: 0.25rem;
+    }
+
+    .student-selection-container input[type="checkbox"] {
+        margin-right: 0.5rem;
+    }
+
+    .student-selection-container label {
+        margin-bottom: 0;
+        font-weight: normal;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<script>
+    console.log('[添加课程页面] 页面开始加载 - ' + new Date().toISOString());
+    console.log('[添加课程页面] 当前URL:', window.location.href);
+    console.log('[添加课程页面] URL参数:', new URLSearchParams(window.location.search).toString());
+
+    // 捕获所有未处理的错误
+    window.addEventListener('error', function (e) {
+        console.error('[添加课程页面] JavaScript错误:', {
+            message: e.message,
+            filename: e.filename,
+            lineno: e.lineno,
+            colno: e.colno,
+            error: e.error
+        });
+    });
+
+    // 捕获Promise拒绝
+    window.addEventListener('unhandledrejection', function (e) {
+        console.error('[添加课程页面] Promise拒绝:', e.reason);
+    });
+</script>
+<h1 class="my-4">添加课程安排</h1>
+
+<div class="alert alert-info">
+    <i class="fas fa-info-circle"></i>
+    <strong>注意：</strong>
+    <ul class="mb-0 mt-2">
+        <li>可以选择多个学生参加同一课程（支持小组课/班级课）</li>
+        <li>系统会检查教师和教室的时间冲突</li>
+        <li>如果选择的学生中有人在该时间段已有其他课程，系统会显示警告</li>
+    </ul>
+</div>
+
+<form method="POST" action="{{ url_for('main.add_schedule') }}">
+    {{ form.hidden_tag() }}
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+    <div class="row">
+        <div class="col-md-6">
+            <div class="form-group">
+                {{ form.teacher_id.label(class="form-label") }}
+                {{ form.teacher_id(class="form-control") }}
+                {% if form.teacher_id.errors %}
+                <div class="text-danger">
+                    {% for error in form.teacher_id.errors %}
+                    <small>{{ error }}</small>
+                    {% endfor %}
+                </div>
+                {% endif %}
+            </div>
+        </div>
+        <div class="col-md-6">
+            <div class="form-group">
+                {{ form.student_ids.label(class="form-label") }}
+                <small class="form-text text-muted">必须至少选择一名学生参加课程（支持小组课）</small>
+                <div class="student-selection-container"
+                    style="max-height: 200px; overflow-y: auto; border: 1px solid #ced4da; border-radius: 0.25rem; padding: 0.5rem;">
+                    <ul class="list-unstyled mb-0">
+                        {{ form.student_ids() }}
+                    </ul>
+                </div>
+                {% if form.student_ids.errors %}
+                <div class="text-danger">
+                    {% for error in form.student_ids.errors %}
+                    <small>{{ error }}</small>
+                    {% endfor %}
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
+    <div class="row">
+        <div class="col-md-6">
+            <div class="form-group">
+                {{ form.classroom_id.label(class="form-label") }}
+                {{ form.classroom_id(class="form-control", id="classroomSelect") }}
+                {% if form.classroom_id.errors %}
+                <div class="text-danger">
+                    {% for error in form.classroom_id.errors %}
+                    <small>{{ error }}</small>
+                    {% endfor %}
+                </div>
+                {% endif %}
+                <div id="capacityInfo" class="mt-2" style="display: none;">
+                    <small id="capacityText" class="form-text"></small>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-6">
+            <div class="form-group">
+                {{ form.subject_id.label(class="form-label") }}
+                {{ form.subject_id(class="form-control") }}
+                {% if form.subject_id.errors %}
+                <div class="text-danger">
+                    {% for error in form.subject_id.errors %}
+                    <small>{{ error }}</small>
+                    {% endfor %}
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
+    <div class="form-group form-check">
+        {{ form.is_trial(class="form-check-input", id="isTrialCheckbox", onchange="handleTrialChange()") }}
+        {{ form.is_trial.label(class="form-check-label") }}
+        <small class="form-text text-muted ml-4">
+            <i class="fas fa-info-circle"></i> 勾选后将自动设置课程时长为1小时，试听课不消耗课时配额
+        </small>
+    </div>
+
+    <div class="row">
+        <div class="col-md-6">
+            <div class="form-group">
+                {{ form.start_time.label(class="form-label") }}
+                {{ form.start_time(class="form-control", type="datetime-local", step="1800", id="startTimeInput") }}
+                {% if form.start_time.errors %}
+                <div class="text-danger">
+                    {% for error in form.start_time.errors %}
+                    <small>{{ error }}</small>
+                    {% endfor %}
+                </div>
+                {% endif %}
+            </div>
+        </div>
+        <div class="col-md-6">
+            <div class="form-group">
+                {{ form.end_time.label(class="form-label") }}
+                {{ form.end_time(class="form-control", type="datetime-local", step="1800", id="endTimeInput") }}
+                {% if form.end_time.errors %}
+                <div class="text-danger">
+                    {% for error in form.end_time.errors %}
+                    <small>{{ error }}</small>
+                    {% endfor %}
+                </div>
+                {% endif %}
+                <small id="durationInfo" class="form-text text-muted"></small>
+            </div>
+        </div>
+    </div>
+
+    <div class="form-group form-check">
+        {{ form.is_repeating(class="form-check-input", onclick="toggleRepeatOptions()") }}
+        {{ form.is_repeating.label(class="form-check-label") }}
+    </div>
+
+    <div id="repeat_options" style="display: none;">
+        <div class="form-group">
+            <label>重复日期</label>
+            <div class="form-check-inline">
+                <input class="form-check-input" type="checkbox" name="repeat_days" id="repeat_days_0" value="0">
+                <label class="form-check-label" for="repeat_days_0">周一</label>
+            </div>
+            <div class="form-check-inline">
+                <input class="form-check-input" type="checkbox" name="repeat_days" id="repeat_days_1" value="1">
+                <label class="form-check-label" for="repeat_days_1">周二</label>
+            </div>
+            <div class="form-check-inline">
+                <input class="form-check-input" type="checkbox" name="repeat_days" id="repeat_days_2" value="2">
+                <label class="form-check-label" for="repeat_days_2">周三</label>
+            </div>
+            <div class="form-check-inline">
+                <input class="form-check-input" type="checkbox" name="repeat_days" id="repeat_days_3" value="3">
+                <label class="form-check-label" for="repeat_days_3">周四</label>
+            </div>
+            <div class="form-check-inline">
+                <input class="form-check-input" type="checkbox" name="repeat_days" id="repeat_days_4" value="4">
+                <label class="form-check-label" for="repeat_days_4">周五</label>
+            </div>
+            <div class="form-check-inline">
+                <input class="form-check-input" type="checkbox" name="repeat_days" id="repeat_days_5" value="5">
+                <label class="form-check-label" for="repeat_days_5">周六</label>
+            </div>
+            <div class="form-check-inline">
+                <input class="form-check-input" type="checkbox" name="repeat_days" id="repeat_days_6" value="6">
+                <label class="form-check-label" for="repeat_days_6">周日</label>
+            </div>
+        </div>
+        <div class="form-group">
+            {{ form.repeat_end.label(class="form-label") }}
+            {{ form.repeat_end(class="form-control", type="date") }}
+            {% if form.repeat_end.errors %}
+            <div class="text-danger">
+                {% for error in form.repeat_end.errors %}
+                <small>{{ error }}</small>
+                {% endfor %}
+            </div>
+            {% endif %}
+        </div>
+    </div>
+
+    <button type="submit" class="btn btn-primary" id="submitBtn" disabled>添加课程</button>
+</form>
+
+<script>
+    function toggleRepeatOptions() {
+        var checkbox = document.getElementById('is_repeating');
+        var options = document.getElementById('repeat_options');
+        if (checkbox.checked) {
+            options.style.display = 'block';
+        } else {
+            options.style.display = 'none';
+        }
+    }
+
+    // 处理试听课选项变化
+    function handleTrialChange() {
+        var isTrialCheckbox = document.getElementById('isTrialCheckbox');
+        var startTimeInput = document.getElementById('startTimeInput');
+        var endTimeInput = document.getElementById('endTimeInput');
+        var durationInfo = document.getElementById('durationInfo');
+        
+        if (isTrialCheckbox.checked) {
+            // 如果选择了试听课，自动设置为1小时课程
+            if (startTimeInput.value) {
+                var startTime = new Date(startTimeInput.value);
+                var endTime = new Date(startTime.getTime() + 60 * 60 * 1000); // 加1小时
+                
+                // 格式化为datetime-local格式
+                var endTimeStr = endTime.getFullYear() + '-' +
+                    String(endTime.getMonth() + 1).padStart(2, '0') + '-' +
+                    String(endTime.getDate()).padStart(2, '0') + 'T' +
+                    String(endTime.getHours()).padStart(2, '0') + ':' +
+                    String(endTime.getMinutes()).padStart(2, '0');
+                
+                endTimeInput.value = endTimeStr;
+                durationInfo.innerHTML = '<i class="fas fa-clock text-success"></i> 试听课: 1小时 (不消耗课时配额)';
+                durationInfo.classList.add('text-success');
+            }
+        } else {
+            durationInfo.innerHTML = '';
+            durationInfo.classList.remove('text-success');
+        }
+    }
+    
+    // 当开始时间改变时，如果是试听课则自动更新结束时间
+    document.addEventListener('DOMContentLoaded', function() {
+        var startTimeInput = document.getElementById('startTimeInput');
+        var isTrialCheckbox = document.getElementById('isTrialCheckbox');
+        
+        if (startTimeInput) {
+            startTimeInput.addEventListener('change', function() {
+                if (isTrialCheckbox && isTrialCheckbox.checked) {
+                    handleTrialChange();
+                }
+            });
+        }
+    });
+
+    function updateStudentCount() {
+        var checkboxes = document.querySelectorAll('input[name="student_ids"]:checked');
+        var count = checkboxes.length;
+        var label = document.querySelector('label[for="student_ids"]');
+        var submitBtn = document.getElementById('submitBtn');
+
+        if (count > 0) {
+            label.innerHTML = `学生 (必须选择) - 已选择 ${count} 名学生`;
+            submitBtn.disabled = false;
+        } else {
+            label.innerHTML = '学生 (必须至少选择一名)';
+            submitBtn.disabled = true;
+        }
+    }
+
+    // 表单提交验证
+    function validateForm(event) {
+        console.log('[添加课程页面] 表单提交开始验证');
+
+        var checkboxes = document.querySelectorAll('input[name="student_ids"]:checked');
+        var count = checkboxes.length;
+
+        console.log('[添加课程页面] 已选择学生数量:', count);
+
+        if (count === 0) {
+            console.error('[添加课程页面] 表单验证失败: 未选择学生');
+            event.preventDefault();
+            alert('请至少选择一名学生才能创建课程');
+            return false;
+        }
+
+        // 收集表单数据用于日志
+        var formData = new FormData(event.target);
+        var formDataObj = {};
+        for (var pair of formData.entries()) {
+            if (!formDataObj[pair[0]]) {
+                formDataObj[pair[0]] = [];
+            }
+            formDataObj[pair[0]].push(pair[1]);
+        }
+
+        console.log('[添加课程页面] 表单数据:', formDataObj);
+        console.log('[添加课程页面] 表单验证通过，准备提交');
+
+        // 显示提交中的提示
+        var submitBtn = document.getElementById('submitBtn');
+        if (submitBtn) {
+            submitBtn.disabled = true;
+            submitBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> 提交中...';
+        }
+
+        return true;
+    }
+
+    // 查询教室容量信息
+    function updateClassroomCapacity() {
+        const classroomSelect = document.getElementById('classroomSelect');
+        const capacityInfo = document.getElementById('capacityInfo');
+        const capacityText = document.getElementById('capacityText');
+
+        const classroomId = classroomSelect.value;
+        if (!classroomId) {
+            capacityInfo.style.display = 'none';
+            return;
+        }
+
+        // 获取开始和结束时间
+        const startTimeInput = document.getElementById('start_time');
+        const endTimeInput = document.getElementById('end_time');
+
+        if (!startTimeInput || !endTimeInput || !startTimeInput.value || !endTimeInput.value) {
+            capacityInfo.style.display = 'none';
+            return;
+        }
+
+        const startTime = startTimeInput.value;
+        const endTime = endTimeInput.value;
+
+        // 查询容量信息
+        fetch(`/api/schedule/classroom-capacity?classroom_id=${classroomId}&start_time=${startTime}&end_time=${endTime}`)
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    const capacity = data.capacity_info.effective_capacity;
+                    const occupied = data.capacity_info.occupied_count;
+                    const available = data.capacity_info.available_slots;
+
+                    let text = `容量: ${capacity}, 已占用: ${occupied}, 剩余: ${available}`;
+                    let colorClass = 'text-success';
+
+                    if (available === 0) {
+                        colorClass = 'text-danger';
+                        text += ' (已满)';
+                    } else if (available <= 2) {
+                        colorClass = 'text-warning';
+                        text += ' (即将满员)';
+                    }
+
+                    capacityText.className = `form-text ${colorClass}`;
+                    capacityText.textContent = text;
+                    capacityInfo.style.display = 'block';
+                } else {
+                    capacityInfo.style.display = 'none';
+                }
+            })
+            .catch(error => {
+                console.error('Error fetching capacity:', error);
+                capacityInfo.style.display = 'none';
+            });
+    }
+
+
+    // ============= 自动计算结束时间功能 =============
+    /**
+     * 格式化日期时间为 datetime-local 输入框所需的格式
+     */
+    function formatDatetimeLocal(date) {
+        const year = date.getFullYear();
+        const month = String(date.getMonth() + 1).padStart(2, '0');
+        const day = String(date.getDate()).padStart(2, '0');
+        const hours = String(date.getHours()).padStart(2, '0');
+        const minutes = String(date.getMinutes()).padStart(2, '0');
+        return `${year}-${month}-${day}T${hours}:${minutes}`;
+    }
+
+    /**
+     * 自动计算并设置结束时间
+     */
+    function calculateAndSetEndTime() {
+        const subjectSelect = document.getElementById('subject_id');
+        const startTimeInput = document.getElementById('start_time');
+        const endTimeInput = document.getElementById('end_time');
+
+        if (!subjectSelect || !startTimeInput || !endTimeInput) {
+            console.log('[自动计算] 未找到必要的表单元素');
+            return;
+        }
+
+        const subjectId = subjectSelect.value;
+        const startTime = startTimeInput.value;
+
+        if (!subjectId || !startTime) {
+            console.log('[自动计算] 科目或开始时间未选择');
+            return;
+        }
+
+        console.log('[自动计算] 开始计算结束时间 - 科目ID:', subjectId, '开始时间:', startTime);
+
+        // 调用API获取科目信息
+        fetch(`/api/schedule/subject/${subjectId}`)
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    const lessonDuration = data.lesson_duration_hours || 2.0;
+                    console.log('[自动计算] 科目课时时长:', lessonDuration, '小时');
+
+                    // 计算结束时间
+                    const start = new Date(startTime);
+                    const durationHours = Math.floor(lessonDuration);
+                    const durationMinutes = Math.round((lessonDuration % 1) * 60);
+
+                    start.setHours(start.getHours() + durationHours);
+                    start.setMinutes(start.getMinutes() + durationMinutes);
+
+                    const formattedEndTime = formatDatetimeLocal(start);
+                    endTimeInput.value = formattedEndTime;
+
+                    console.log('[自动计算] 结束时间已设置为:', formattedEndTime);
+
+                    // 更新教室容量信息
+                    updateClassroomCapacity();
+                } else {
+                    console.error('[自动计算] 获取科目信息失败:', data.error);
+                }
+            })
+            .catch(error => {
+                console.error('[自动计算] API调用失败:', error);
+            });
+    }
+    // ============= 自动计算结束时间功能结束 =============
+
+
+    // Initialize on page load
+    document.addEventListener('DOMContentLoaded', function () {
+        console.log('[添加课程页面] DOM加载完成，开始初始化');
+
+        // 检查预填数据
+        const urlParams = new URLSearchParams(window.location.search);
+        if (urlParams.get('prefill') === 'true') {
+            console.log('[添加课程页面] 检测到预填模式:', {
+                date: urlParams.get('date'),
+                start_time: urlParams.get('start_time'),
+                end_time: urlParams.get('end_time'),
+                classroom_id: urlParams.get('classroom_id'),
+                teacher_id: urlParams.get('teacher_id')
+            });
+        }
+
+        toggleRepeatOptions();
+
+        // Add event listeners to student checkboxes
+        var studentCheckboxes = document.querySelectorAll('input[name="student_ids"]');
+        console.log('[添加课程页面] 找到', studentCheckboxes.length, '个学生选择框');
+        studentCheckboxes.forEach(function (checkbox) {
+            checkbox.addEventListener('change', updateStudentCount);
+        });
+
+        // Add form submission validation
+        var form = document.querySelector('form');
+        if (form) {
+            form.addEventListener('submit', validateForm);
+            console.log('[添加课程页面] 表单提交验证事件已绑定');
+        } else {
+            console.error('[添加课程页面] 未找到表单元素');
+        }
+
+        // Add capacity update listeners
+        const classroomSelect = document.getElementById('classroomSelect');
+        const startTimeInput = document.getElementById('start_time');
+        const endTimeInput = document.getElementById('end_time');
+
+        console.log('[添加课程页面] 绑定表单元素事件监听器');
+        if (classroomSelect) {
+            classroomSelect.addEventListener('change', updateClassroomCapacity);
+            console.log('[添加课程页面] 教室选择框事件已绑定，当前值:', classroomSelect.value);
+        }
+        if (startTimeInput) {
+            startTimeInput.addEventListener('change', updateClassroomCapacity);
+            console.log('[添加课程页面] 开始时间输入框事件已绑定，当前值:', startTimeInput.value);
+        }
+        if (endTimeInput) {
+            endTimeInput.addEventListener('change', updateClassroomCapacity);
+            console.log('[添加课程页面] 结束时间输入框事件已绑定，当前值:', endTimeInput.value);
+        }
+
+
+        // 添加科目选择变化事件监听器（自动计算结束时间）
+        const subjectSelect = document.getElementById('subject_id');
+        if (subjectSelect) {
+            subjectSelect.addEventListener('change', calculateAndSetEndTime);
+            console.log('[添加课程页面] 科目选择框自动计算事件已绑定');
+        }
+
+        // 修改开始时间变化事件，添加自动计算结束时间
+        if (startTimeInput) {
+            // 移除之前的监听器，添加新的复合监听器
+            startTimeInput.removeEventListener('change', updateClassroomCapacity);
+            startTimeInput.addEventListener('change', function() {
+                calculateAndSetEndTime();
+                updateClassroomCapacity();
+            });
+            console.log('[添加课程页面] 开始时间输入框自动计算事件已绑定');
+        }
+
+        // Initial count update
+        updateStudentCount();
+        console.log('[添加课程页面] 初始化完成');
+    });
+</script>
+{% endblock %}

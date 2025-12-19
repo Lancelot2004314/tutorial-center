@@ -1,0 +1,267 @@
+{% extends "base.html" %}
+
+{% block title %}管理教师工作时间{% endblock %}
+
+{% block content %}
+<h1 class="my-4">管理 {{ teacher.name }} 的工作时间</h1>
+
+<div class="row">
+    <div class="col-md-8">
+        <!-- 周工作时间表 -->
+        <div class="card mb-4">
+            <div class="card-header">
+                <h5 class="mb-0">
+                    <i class="fas fa-calendar-week"></i> 周工作时间表
+                </h5>
+            </div>
+            <div class="card-body">
+                <div class="table-responsive">
+                    <table class="table table-bordered">
+                        <thead class="thead-light">
+                            <tr>
+                                <th style="width: 100px;">星期</th>
+                                <th style="width: 150px;">工作时间</th>
+                                <th style="width: 100px;">状态</th>
+                                <th style="width: 200px;">可任教科目</th>
+                                <th style="width: 120px;">操作</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for day in range(7) %}
+                            {% set day_names = ['星期一', '星期二', '星期三', '星期四', '星期五', '星期六', '星期日'] %}
+                            {% set availability = teacher.get_weekly_availability().get(day) %}
+                            <tr>
+                                <td>
+                                    <strong>{{ day_names[day] }}</strong>
+                                </td>
+                                <td>
+                                    {% if availability %}
+                                    <span class="text-primary">{{ availability.get_time_range_str() }}</span>
+                                    {% else %}
+                                    <span class="text-muted">未设置</span>
+                                    {% endif %}
+                                </td>
+                                <td>
+                                    {% if availability %}
+                                    {% if availability.status == 'active' %}
+                                    <span class="badge badge-success">可用</span>
+                                    {% elif availability.status == 'inactive' %}
+                                    <span class="badge badge-danger">不可用</span>
+                                    {% else %}
+                                    <span class="badge badge-warning">部分可用</span>
+                                    {% endif %}
+                                    {% else %}
+                                    <span class="badge badge-light">未设置</span>
+                                    {% endif %}
+                                </td>
+                                <td>
+                                    {% if availability and availability.subjects %}
+                                    {% for subject in availability.subjects %}
+                                    <span class="badge badge-info mr-1">{{ subject.name }}</span>
+                                    {% endfor %}
+                                    {% else %}
+                                    <span class="text-muted">未设置</span>
+                                    {% endif %}
+                                </td>
+                                <td>
+                                    <button class="btn btn-sm btn-outline-primary"
+                                        onclick="editDayAvailability({{ day }})">
+                                        <i class="fas fa-edit"></i> 编辑
+                                    </button>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-4">
+        <!-- 快速设置 -->
+        <div class="card mb-4">
+            <div class="card-header">
+                <h6 class="mb-0">
+                    <i class="fas fa-clock"></i> 快速设置
+                </h6>
+            </div>
+            <div class="card-body">
+                <form method="POST" action="{{ url_for('main.manage_teacher_availability', teacher_id=teacher.id) }}">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <input type="hidden" name="action" value="quick_setup">
+
+                    <div class="form-group">
+                        <label>工作日设置</label>
+                        <div class="row">
+                            <div class="col-6">
+                                <label class="small">开始时间</label>
+                                <input type="time" class="form-control" name="workday_start" value="09:00">
+                            </div>
+                            <div class="col-6">
+                                <label class="small">结束时间</label>
+                                <input type="time" class="form-control" name="workday_end" value="18:00">
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="form-group">
+                        <label>周末设置</label>
+                        <div class="row">
+                            <div class="col-6">
+                                <label class="small">开始时间</label>
+                                <input type="time" class="form-control" name="weekend_start" value="10:00">
+                            </div>
+                            <div class="col-6">
+                                <label class="small">结束时间</label>
+                                <input type="time" class="form-control" name="weekend_end" value="17:00">
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="form-group">
+                        <label>可任教科目</label>
+                        <div class="row">
+                            {% for subject in subjects %}
+                            <div class="col-6">
+                                <div class="custom-control custom-checkbox">
+                                    <input type="checkbox" class="custom-control-input"
+                                        id="quick_subject_{{ subject.id }}" name="quick_subjects[]"
+                                        value="{{ subject.id }}">
+                                    <label class="custom-control-label small" for="quick_subject_{{ subject.id }}">
+                                        {{ subject.name }}
+                                    </label>
+                                </div>
+                            </div>
+                            {% endfor %}
+                        </div>
+                    </div>
+
+                    <button type="submit" class="btn btn-primary btn-block">
+                        <i class="fas fa-magic"></i> 一键设置工作日
+                    </button>
+                </form>
+            </div>
+        </div>
+
+        <!-- 统计信息 -->
+        <div class="card">
+            <div class="card-header">
+                <h6 class="mb-0">
+                    <i class="fas fa-chart-pie"></i> 统计信息
+                </h6>
+            </div>
+            <div class="card-body">
+                <div class="row text-center">
+                    <div class="col-6">
+                        <h4 class="text-primary">{{ teacher.get_weekly_availability()|length }}</h4>
+                        <small class="text-muted">已设置天数</small>
+                    </div>
+                    <div class="col-6">
+                        <h4 class="text-success">{{ teacher.get_total_available_hours() }}</h4>
+                        <small class="text-muted">周可用小时</small>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 编辑模态框 -->
+<div class="modal fade" id="editAvailabilityModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">编辑工作时间</h5>
+                <button type="button" class="close" data-dismiss="modal">
+                    <span>&times;</span>
+                </button>
+            </div>
+            <form method="POST" action="{{ url_for('main.manage_teacher_availability', teacher_id=teacher.id) }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <input type="hidden" name="action" value="edit_day">
+                <input type="hidden" name="day_of_week" id="edit_day_of_week">
+
+                <div class="modal-body">
+                    <div class="form-group">
+                        <label id="edit_day_label">星期一</label>
+                    </div>
+
+                    <div class="form-group">
+                        <label>工作时间</label>
+                        <div class="row">
+                            <div class="col-6">
+                                <input type="time" class="form-control" name="start_time" id="edit_start_time" required>
+                            </div>
+                            <div class="col-6">
+                                <input type="time" class="form-control" name="end_time" id="edit_end_time" required>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="form-group">
+                        <label>状态</label>
+                        <select class="form-control" name="status" id="edit_status">
+                            <option value="active">可用</option>
+                            <option value="inactive">不可用</option>
+                            <option value="partial">部分可用</option>
+                        </select>
+                    </div>
+
+                    <div class="form-group">
+                        <label>可任教科目</label>
+                        <div class="row">
+                            {% for subject in subjects %}
+                            <div class="col-6">
+                                <div class="custom-control custom-checkbox">
+                                    <input type="checkbox" class="custom-control-input edit_subject_checkbox"
+                                        id="edit_subject_{{ subject.id }}" name="subjects[]" value="{{ subject.id }}">
+                                    <label class="custom-control-label small" for="edit_subject_{{ subject.id }}">
+                                        {{ subject.name }}
+                                    </label>
+                                </div>
+                            </div>
+                            {% endfor %}
+                        </div>
+                    </div>
+
+                    <div class="form-group">
+                        <label>备注</label>
+                        <textarea class="form-control" name="notes" id="edit_notes" rows="2"></textarea>
+                    </div>
+                </div>
+
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-dismiss="modal">取消</button>
+                    <button type="submit" class="btn btn-primary">保存</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<script>
+    function editDayAvailability(dayOfWeek) {
+        const dayNames = ['星期一', '星期二', '星期三', '星期四', '星期五', '星期六', '星期日'];
+
+        // 设置模态框内容
+        document.getElementById('edit_day_label').textContent = dayNames[dayOfWeek];
+        document.getElementById('edit_day_of_week').value = dayOfWeek;
+
+        // 重置表单
+        document.getElementById('edit_start_time').value = '09:00';
+        document.getElementById('edit_end_time').value = '18:00';
+        document.getElementById('edit_status').value = 'active';
+        document.getElementById('edit_notes').value = '';
+
+        // 清除所有科目选择
+        document.querySelectorAll('.edit_subject_checkbox').forEach(checkbox => {
+            checkbox.checked = false;
+        });
+
+        // 显示模态框
+        $('#editAvailabilityModal').modal('show');
+    }
+</script>
+
+{% endblock %}

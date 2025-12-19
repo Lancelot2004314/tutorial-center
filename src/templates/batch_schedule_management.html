@@ -1,0 +1,750 @@
+{% extends "base.html" %}
+
+{% block title %}批量课程管理{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <div class="row">
+        <div class="col-12">
+            <h1 class="my-4">批量课程管理</h1>
+
+            <!-- 操作面板 -->
+            <div class="card mb-4">
+                <div class="card-header">
+                    <h5>批量操作</h5>
+                </div>
+                <div class="card-body">
+                    <div class="row">
+                        <div class="col-md-6">
+                            <button class="btn btn-primary" onclick="showBatchCreateModal()">
+                                <i class="fas fa-plus"></i> 批量创建课程
+                            </button>
+                            <button class="btn btn-info" onclick="findOptimalSlots()">
+                                <i class="fas fa-search"></i> 智能排课
+                            </button>
+                            <button class="btn btn-warning" onclick="optimizeSchedule()">
+                                <i class="fas fa-cogs"></i> 优化安排
+                            </button>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="form-group">
+                                <label for="weekSelector">选择周期</label>
+                                <input type="week" id="weekSelector" class="form-control" onchange="loadWeekData()">
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 智能排课建议 -->
+            <div id="optimizationSuggestions" class="card mb-4" style="display: none;">
+                <div class="card-header">
+                    <h5>优化建议</h5>
+                </div>
+                <div class="card-body">
+                    <div id="suggestionsList"></div>
+                </div>
+            </div>
+
+            <!-- 课程表格 -->
+            <div class="card">
+                <div class="card-header">
+                    <h5>当前课程安排</h5>
+                    <div class="float-right">
+                        <button id="bulkDeleteBtn" class="btn btn-sm btn-danger me-2" onclick="bulkDeleteSchedules()"
+                            disabled>
+                            <i class="fas fa-trash"></i> 批量刪除
+                        </button>
+                        <button class="btn btn-sm btn-secondary" onclick="toggleView()">
+                            <i class="fas fa-table"></i> 切换视图
+                        </button>
+                    </div>
+                </div>
+                <div class="card-body">
+                    <div id="scheduleTable">
+                        <table class="table table-striped table-hover">
+                            <thead>
+                                <tr>
+                                    <th>
+                                        <input type="checkbox" id="selectAll" onchange="toggleSelectAll()">
+                                    </th>
+                                    <th>时间</th>
+                                    <th>教师</th>
+                                    <th>学生</th>
+                                    <th>科目</th>
+                                    <th>教室</th>
+                                    <th>状态</th>
+                                    <th>优先级</th>
+                                    <th>操作</th>
+                                </tr>
+                            </thead>
+                            <tbody id="scheduleTableBody">
+                                <!-- 动态加载 -->
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 批量创建模态框 -->
+<div class="modal fade" id="batchCreateModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">批量创建课程</h5>
+                <button type="button" class="close" data-dismiss="modal">
+                    <span>&times;</span>
+                </button>
+            </div>
+            <div class="modal-body">
+                <form id="batchCreateForm">
+                    <div class="row">
+                        <div class="col-md-6">
+                            <div class="form-group">
+                                <label for="batchTeacher">教师</label>
+                                <select id="batchTeacher" class="form-control" required>
+                                    <option value="">选择教师</option>
+                                    {% for teacher in teachers %}
+                                    <option value="{{ teacher.id }}">{{ teacher.name }}</option>
+                                    {% endfor %}
+                                </select>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="form-group">
+                                <label for="batchSubject">科目</label>
+                                <select id="batchSubject" class="form-control" required>
+                                    <option value="">选择科目</option>
+                                    {% for subject in subjects %}
+                                    <option value="{{ subject.id }}">{{ subject.name }}</option>
+                                    {% endfor %}
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="form-group">
+                        <label>学生</label>
+                        <div class="form-check-container" style="max-height: 200px; overflow-y: auto;">
+                            {% for student in students %}
+                            <div class="form-check">
+                                <input class="form-check-input" type="checkbox" name="students" value="{{ student.id }}"
+                                    id="student{{ student.id }}">
+                                <label class="form-check-label" for="student{{ student.id }}">
+                                    {{ student.name }} ({{ student.grade_level }})
+                                </label>
+                            </div>
+                            {% endfor %}
+                        </div>
+                    </div>
+
+                    <div class="row">
+                        <div class="col-md-6">
+                            <div class="form-group">
+                                <label for="batchDuration">课程时长（分钟）</label>
+                                <select id="batchDuration" class="form-control">
+                                    <option value="60">60分钟</option>
+                                    <option value="90" selected>90分钟</option>
+                                    <option value="120">120分钟</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="form-group">
+                                <label for="batchPriority">优先级</label>
+                                <select id="batchPriority" class="form-control">
+                                    <option value="1">低</option>
+                                    <option value="2" selected>中</option>
+                                    <option value="3">高</option>
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="form-group">
+                        <label>偏好时间</label>
+                        <div class="row">
+                            <div class="col-md-6">
+                                <label>偏好日期</label>
+                                <div class="form-check-inline">
+                                    <input class="form-check-input" type="checkbox" name="preferredDays" value="0"
+                                        id="prefDay0">
+                                    <label class="form-check-label" for="prefDay0">周一</label>
+                                </div>
+                                <div class="form-check-inline">
+                                    <input class="form-check-input" type="checkbox" name="preferredDays" value="1"
+                                        id="prefDay1">
+                                    <label class="form-check-label" for="prefDay1">周二</label>
+                                </div>
+                                <div class="form-check-inline">
+                                    <input class="form-check-input" type="checkbox" name="preferredDays" value="2"
+                                        id="prefDay2">
+                                    <label class="form-check-label" for="prefDay2">周三</label>
+                                </div>
+                                <div class="form-check-inline">
+                                    <input class="form-check-input" type="checkbox" name="preferredDays" value="3"
+                                        id="prefDay3">
+                                    <label class="form-check-label" for="prefDay3">周四</label>
+                                </div>
+                                <div class="form-check-inline">
+                                    <input class="form-check-input" type="checkbox" name="preferredDays" value="4"
+                                        id="prefDay4">
+                                    <label class="form-check-label" for="prefDay4">周五</label>
+                                </div>
+                                <div class="form-check-inline">
+                                    <input class="form-check-input" type="checkbox" name="preferredDays" value="5"
+                                        id="prefDay5">
+                                    <label class="form-check-label" for="prefDay5">周六</label>
+                                </div>
+                                <div class="form-check-inline">
+                                    <input class="form-check-input" type="checkbox" name="preferredDays" value="6"
+                                        id="prefDay6">
+                                    <label class="form-check-label" for="prefDay6">周日</label>
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <label>偏好时间段</label>
+                                <div class="form-group">
+                                    <input type="time" class="form-control mb-2" id="prefTimeStart" placeholder="开始时间">
+                                    <input type="time" class="form-control" id="prefTimeEnd" placeholder="结束时间">
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </form>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-dismiss="modal">取消</button>
+                <button type="button" class="btn btn-primary" onclick="findOptimalSlotsForBatch()">智能排课</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 智能排课结果模态框 -->
+<div class="modal fade" id="optimalSlotsModal" tabindex="-1">
+    <div class="modal-dialog modal-xl">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">智能排课建议</h5>
+                <button type="button" class="close" data-dismiss="modal">
+                    <span>&times;</span>
+                </button>
+            </div>
+            <div class="modal-body">
+                <div id="optimalSlotsList">
+                    <!-- 动态加载 -->
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-dismiss="modal">取消</button>
+                <button type="button" class="btn btn-primary" onclick="createSelectedSchedules()">创建选中课程</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    let currentWeekStart = null;
+    let selectedSchedules = [];
+    let optimalSlots = [];
+
+    // 初始化
+    $(document).ready(function () {
+        // 设置当前周
+        const today = new Date();
+        const monday = new Date(today.setDate(today.getDate() - today.getDay() + 1));
+        const weekString = getWeekString(monday);
+        document.getElementById('weekSelector').value = weekString;
+        currentWeekStart = monday;
+
+        loadWeekData();
+    });
+
+    function getWeekString(date) {
+        const year = date.getFullYear();
+        const week = getWeekNumber(date);
+        return `${year}-W${week.toString().padStart(2, '0')}`;
+    }
+
+    function getWeekNumber(date) {
+        const d = new Date(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()));
+        const dayNum = d.getUTCDay() || 7;
+        d.setUTCDate(d.getUTCDate() + 4 - dayNum);
+        const yearStart = new Date(Date.UTC(d.getUTCFullYear(), 0, 1));
+        return Math.ceil((((d - yearStart) / 86400000) + 1) / 7);
+    }
+
+    function loadWeekData() {
+        const weekSelector = document.getElementById('weekSelector');
+        const [year, week] = weekSelector.value.split('-W');
+
+        // 计算周一日期
+        const jan1 = new Date(year, 0, 1);
+        const monday = new Date(jan1.getTime() + (parseInt(week) - 1) * 7 * 24 * 60 * 60 * 1000);
+        monday.setDate(monday.getDate() - monday.getDay() + 1);
+
+        currentWeekStart = monday;
+
+        // 加载课程数据
+        fetch(`/api/schedule/week-view?week_start=${monday.toISOString()}`)
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    displaySchedules(data.schedules);
+                } else {
+                    alert('加载数据失败：' + data.error);
+                }
+            })
+            .catch(error => {
+                console.error('Error:', error);
+                alert('加载数据失败');
+            });
+    }
+
+    function displaySchedules(schedules) {
+        const tbody = document.getElementById('scheduleTableBody');
+        tbody.innerHTML = '';
+
+        schedules.forEach(schedule => {
+            const row = document.createElement('tr');
+            row.innerHTML = `
+            <td>
+                <input type="checkbox" class="schedule-checkbox" value="${schedule.id}" onchange="updateSelection()">
+            </td>
+            <td>
+                ${new Date(schedule.start_time).toLocaleString('zh-CN')}
+                <br>
+                <small class="text-muted">${schedule.duration_minutes}分钟</small>
+            </td>
+            <td>${schedule.teacher}</td>
+            <td>${schedule.student}</td>
+            <td>${schedule.subject}</td>
+            <td>${schedule.classroom}</td>
+            <td>
+                <span class="badge badge-${getStatusColor(schedule.status)}">${getStatusText(schedule.status)}</span>
+            </td>
+            <td>
+                <span class="badge badge-${getPriorityColor(schedule.priority)}">${getPriorityText(schedule.priority)}</span>
+            </td>
+            <td>
+                <button class="btn btn-sm btn-primary" onclick="editSchedule('${schedule.id}')">
+                    <i class="fas fa-edit"></i>
+                </button>
+                <button class="btn btn-sm btn-danger" onclick="deleteSchedule('${schedule.id}')">
+                    <i class="fas fa-trash"></i>
+                </button>
+            </td>
+        `;
+            tbody.appendChild(row);
+        });
+    }
+
+    function getStatusColor(status) {
+        const colors = {
+            'pending': 'warning',
+            'completed': 'success',
+            'cancelled': 'danger',
+            'in_progress': 'info'
+        };
+        return colors[status] || 'secondary';
+    }
+
+    function getStatusText(status) {
+        const texts = {
+            'pending': '待上课',
+            'completed': '已完成',
+            'cancelled': '已取消',
+            'in_progress': '进行中'
+        };
+        return texts[status] || '未知';
+    }
+
+    function getPriorityColor(priority) {
+        const colors = { 1: 'secondary', 2: 'info', 3: 'warning' };
+        return colors[priority] || 'secondary';
+    }
+
+    function getPriorityText(priority) {
+        const texts = { 1: '低', 2: '中', 3: '高' };
+        return texts[priority] || '未知';
+    }
+
+    function showBatchCreateModal() {
+        $('#batchCreateModal').modal('show');
+    }
+
+    function findOptimalSlotsForBatch() {
+        const formData = new FormData(document.getElementById('batchCreateForm'));
+        const teacherId = document.getElementById('batchTeacher').value;
+        const subjectId = document.getElementById('batchSubject').value;
+        const duration = parseInt(document.getElementById('batchDuration').value);
+        const priority = parseInt(document.getElementById('batchPriority').value);
+
+        const selectedStudents = Array.from(document.querySelectorAll('input[name="students"]:checked'))
+            .map(cb => cb.value);
+
+        const preferredDays = Array.from(document.querySelectorAll('input[name="preferredDays"]:checked'))
+            .map(cb => parseInt(cb.value));
+
+        const prefTimeStart = document.getElementById('prefTimeStart').value;
+        const prefTimeEnd = document.getElementById('prefTimeEnd').value;
+        const preferredTimes = prefTimeStart && prefTimeEnd ? [[prefTimeStart, prefTimeEnd]] : [];
+
+        if (!teacherId || !subjectId || selectedStudents.length === 0) {
+            alert('请填写必要信息');
+            return;
+        }
+
+        // 为每个学生查找最佳时间段
+        const promises = selectedStudents.map(studentId => {
+            return fetch('/api/schedule/find-optimal-slot', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({
+                    teacher_id: teacherId,
+                    student_id: studentId,
+                    subject_id: subjectId,
+                    duration_minutes: duration,
+                    preferred_days: preferredDays,
+                    preferred_times: preferredTimes
+                })
+            }).then(response => response.json());
+        });
+
+        Promise.all(promises)
+            .then(results => {
+                optimalSlots = [];
+                results.forEach((result, index) => {
+                    if (result.success && result.optimal_slots.length > 0) {
+                        result.optimal_slots.forEach(slot => {
+                            optimalSlots.push({
+                                ...slot,
+                                student_id: selectedStudents[index],
+                                teacher_id: teacherId,
+                                subject_id: subjectId,
+                                priority: priority
+                            });
+                        });
+                    }
+                });
+
+                displayOptimalSlots();
+                $('#batchCreateModal').modal('hide');
+                $('#optimalSlotsModal').modal('show');
+            })
+            .catch(error => {
+                console.error('Error:', error);
+                alert('查找最佳时间段失败');
+            });
+    }
+
+    function displayOptimalSlots() {
+        const container = document.getElementById('optimalSlotsList');
+        container.innerHTML = '';
+
+        if (optimalSlots.length === 0) {
+            container.innerHTML = '<p class="text-center text-muted">没有找到合适的时间段</p>';
+            return;
+        }
+
+        optimalSlots.forEach((slot, index) => {
+            const card = document.createElement('div');
+            card.className = 'card mb-3';
+            card.innerHTML = `
+            <div class="card-body">
+                <div class="form-check">
+                    <input class="form-check-input" type="checkbox" value="${index}" id="slot${index}">
+                    <label class="form-check-label" for="slot${index}">
+                        <strong>${new Date(slot.start_time).toLocaleString('zh-CN')} - ${new Date(slot.end_time).toLocaleString('zh-CN')}</strong>
+                        <br>
+                        <small class="text-muted">匹配度: ${slot.score}分</small>
+                    </label>
+                </div>
+                <div class="mt-2">
+                    <strong>可用教室:</strong>
+                    <div class="btn-group" role="group">
+                        ${slot.available_classrooms.map(classroom =>
+                `<button type="button" class="btn btn-sm btn-outline-secondary classroom-btn" 
+                                     data-slot-index="${index}" data-classroom-id="${classroom.id}">
+                                ${classroom.name}
+                            </button>`
+            ).join('')}
+                    </div>
+                </div>
+            </div>
+        `;
+            container.appendChild(card);
+        });
+
+        // 添加教室选择事件
+        document.querySelectorAll('.classroom-btn').forEach(btn => {
+            btn.addEventListener('click', function () {
+                const slotIndex = this.dataset.slotIndex;
+                const classroomId = this.dataset.classroomId;
+
+                // 移除同一时间段其他教室的选中状态
+                document.querySelectorAll(`[data-slot-index="${slotIndex}"]`).forEach(b => {
+                    b.classList.remove('active');
+                });
+
+                // 选中当前教室
+                this.classList.add('active');
+                optimalSlots[slotIndex].selected_classroom_id = classroomId;
+            });
+        });
+    }
+
+    function createSelectedSchedules() {
+        const selectedSlots = [];
+
+        document.querySelectorAll('#optimalSlotsList input[type="checkbox"]:checked').forEach(cb => {
+            const slotIndex = parseInt(cb.value);
+            const slot = optimalSlots[slotIndex];
+
+            if (!slot.selected_classroom_id) {
+                alert('请为每个选中的时间段选择教室');
+                return;
+            }
+
+            selectedSlots.push({
+                teacher_id: slot.teacher_id,
+                student_id: slot.student_id,
+                subject_id: slot.subject_id,
+                classroom_id: slot.selected_classroom_id,
+                start_time: slot.start_time,
+                end_time: slot.end_time,
+                priority: slot.priority,
+                status: 'pending'
+            });
+        });
+
+        if (selectedSlots.length === 0) {
+            alert('请选择要创建的课程');
+            return;
+        }
+
+        fetch('/api/schedule/batch-create', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({
+                schedules: selectedSlots,
+                validate_conflicts: true
+            })
+        })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    alert(`成功创建 ${data.created_count} 个课程`);
+                    if (data.errors.length > 0) {
+                        alert('部分课程创建失败：\n' + data.errors.join('\n'));
+                    }
+                    $('#optimalSlotsModal').modal('hide');
+                    loadWeekData();
+                } else {
+                    alert('创建失败：' + data.error);
+                }
+            })
+            .catch(error => {
+                console.error('Error:', error);
+                alert('创建失败');
+            });
+    }
+
+    function optimizeSchedule() {
+        if (!currentWeekStart) {
+            alert('请先选择周期');
+            return;
+        }
+
+        fetch('/api/schedule/optimize-week', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({
+                week_start: currentWeekStart.toISOString(),
+                optimization_goals: ['minimize_conflicts', 'maximize_utilization']
+            })
+        })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    displayOptimizationSuggestions(data.optimization_suggestions);
+                    document.getElementById('optimizationSuggestions').style.display = 'block';
+                } else {
+                    alert('优化失败：' + data.error);
+                }
+            })
+            .catch(error => {
+                console.error('Error:', error);
+                alert('优化失败');
+            });
+    }
+
+    function displayOptimizationSuggestions(suggestions) {
+        const container = document.getElementById('suggestionsList');
+        container.innerHTML = '';
+
+        if (suggestions.length === 0) {
+            container.innerHTML = '<p class="text-success">当前安排已经很好，无需优化！</p>';
+            return;
+        }
+
+        suggestions.forEach(suggestion => {
+            const card = document.createElement('div');
+            card.className = 'card mb-3';
+            let content = `
+            <div class="card-body">
+                <h6 class="card-title">${getSuggestionTitle(suggestion.type)}</h6>
+                <p class="card-text">${suggestion.suggestion}</p>
+        `;
+
+            if (suggestion.alternatives && suggestion.alternatives.length > 0) {
+                content += '<h6>替代方案:</h6><ul>';
+                suggestion.alternatives.forEach(alt => {
+                    content += `<li>${new Date(alt.start_time).toLocaleString('zh-CN')} - ${new Date(alt.end_time).toLocaleString('zh-CN')} (匹配度: ${alt.score}分)</li>`;
+                });
+                content += '</ul>';
+            }
+
+            content += '</div>';
+            card.innerHTML = content;
+            container.appendChild(card);
+        });
+    }
+
+    function getSuggestionTitle(type) {
+        const titles = {
+            'conflict_resolution': '冲突解决',
+            'low_utilization': '利用率优化'
+        };
+        return titles[type] || '优化建议';
+    }
+
+    function toggleSelectAll() {
+        const selectAll = document.getElementById('selectAll');
+        const checkboxes = document.querySelectorAll('.schedule-checkbox');
+
+        checkboxes.forEach(cb => {
+            cb.checked = selectAll.checked;
+        });
+
+        updateSelection();
+    }
+
+    function updateSelection() {
+        selectedSchedules = Array.from(document.querySelectorAll('.schedule-checkbox:checked'))
+            .map(cb => cb.value);
+
+        const bulkDeleteBtn = document.getElementById('bulkDeleteBtn');
+        bulkDeleteBtn.disabled = selectedSchedules.length === 0;
+
+        // 更新按钮文本显示选中数量
+        if (selectedSchedules.length > 0) {
+            bulkDeleteBtn.innerHTML = `<i class="fas fa-trash"></i> 批量刪除 (${selectedSchedules.length})`;
+        } else {
+            bulkDeleteBtn.innerHTML = '<i class="fas fa-trash"></i> 批量刪除';
+        }
+    }
+
+    function editSchedule(scheduleId) {
+        // 跳转到编辑页面
+        window.location.href = `/edit_schedule/${scheduleId}`;
+    }
+
+    function deleteSchedule(scheduleId) {
+        if (confirm('确定要删除这个课程吗？')) {
+            // 实现删除逻辑
+            fetch(`/api/schedule/${scheduleId}`, {
+                method: 'DELETE'
+            })
+                .then(response => response.json())
+                .then(data => {
+                    if (data.success) {
+                        loadWeekData();
+                    } else {
+                        alert('删除失败：' + data.error);
+                    }
+                })
+                .catch(error => {
+                    console.error('Error:', error);
+                    alert('删除失败');
+                });
+        }
+    }
+
+    function bulkDeleteSchedules() {
+        if (selectedSchedules.length === 0) {
+            alert('请选择要删除的课程');
+            return;
+        }
+
+        if (confirm(`确定要删除选中的 ${selectedSchedules.length} 个课程吗？此操作无法撤销。`)) {
+            fetch('/api/schedule/batch-delete', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({
+                    schedule_ids: selectedSchedules
+                })
+            })
+                .then(response => response.json())
+                .then(data => {
+                    if (data.success) {
+                        alert(`成功删除 ${data.deleted_count} 个课程`);
+                        loadWeekData();
+                        // 重置选择状态
+                        selectedSchedules = [];
+                        document.getElementById('selectAll').checked = false;
+                        updateSelection();
+                    } else {
+                        alert('批量删除失败：' + data.error);
+                    }
+                })
+                .catch(error => {
+                    console.error('Error:', error);
+                    alert('批量删除失败');
+                });
+        }
+    }
+
+    function toggleView() {
+        // 实现视图切换逻辑（表格视图 vs 日历视图）
+        alert('视图切换功能开发中...');
+    }
+</script>
+
+<style>
+    .form-check-container {
+        border: 1px solid #dee2e6;
+        border-radius: 0.25rem;
+        padding: 0.5rem;
+    }
+
+    .classroom-btn.active {
+        background-color: #007bff;
+        color: white;
+    }
+
+    .schedule-checkbox {
+        cursor: pointer;
+    }
+
+    .card-body h6 {
+        color: #495057;
+    }
+
+    .btn-group .btn {
+        margin-right: 0.25rem;
+    }
+</style>
+{% endblock %}

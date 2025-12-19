@@ -1,0 +1,308 @@
+{% extends "base.html" %}
+
+{% block title %}教师列表{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h1 class="mb-0">
+            <i class="fas fa-chalkboard-teacher text-primary"></i>
+            教师管理
+        </h1>
+        <a href="{{ url_for('main.add_teacher') }}" class="btn btn-primary btn-lg">
+            <i class="fas fa-plus"></i> 添加新教师
+        </a>
+    </div>
+
+    <!-- 统计信息卡片 -->
+    <div class="row mb-4">
+        <div class="col-md-3">
+            <div class="card bg-primary text-white">
+                <div class="card-body">
+                    <div class="d-flex justify-content-between">
+                        <div>
+                            <h4 class="mb-0">{{ teachers|length }}</h4>
+                            <p class="mb-0">总教师数</p>
+                        </div>
+                        <i class="fas fa-users fa-2x opacity-50"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card bg-success text-white">
+                <div class="card-body">
+                    <div class="d-flex justify-content-between">
+                        <div>
+                            {% set teachers_with_availability = teachers|selectattr('availabilities') %}
+                            <h4 class="mb-0">{{ teachers_with_availability|list|length }}</h4>
+                            <p class="mb-0">已设置空闲时间</p>
+                        </div>
+                        <i class="fas fa-calendar-check fa-2x opacity-50"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card bg-info text-white">
+                <div class="card-body">
+                    <div class="d-flex justify-content-between">
+                        <div>
+                            {% set total_schedules = 0 %}
+                            {% for teacher in teachers %}
+                            {% set total_schedules = total_schedules + teacher.schedules|length %}
+                            {% endfor %}
+                            <h4 class="mb-0">{{ total_schedules }}</h4>
+                            <p class="mb-0">正在进行的课程</p>
+                        </div>
+                        <i class="fas fa-book-open fa-2x opacity-50"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card bg-warning text-white">
+                <div class="card-body">
+                    <div class="d-flex justify-content-between">
+                        <div>
+                            {% set teachers_without_availability = teachers|rejectattr('availabilities') %}
+                            <h4 class="mb-0">{{ teachers_without_availability|list|length }}</h4>
+                            <p class="mb-0">需要设置空闲时间</p>
+                        </div>
+                        <i class="fas fa-exclamation-triangle fa-2x opacity-50"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 教师卡片列表 -->
+    <div class="row">
+        {% for teacher in teachers %}
+        <div class="col-lg-6 col-xl-4 mb-4">
+            <div class="card h-100 shadow-sm teacher-card">
+                <div class="card-header bg-light d-flex justify-content-between align-items-center">
+                    <h5 class="mb-0">
+                        <i class="fas fa-user-tie text-primary"></i>
+                        {{ teacher.name }}
+                    </h5>
+                    {% if teacher.availabilities %}
+                    <span class="badge badge-success">已设置空闲时间</span>
+                    {% else %}
+                    <span class="badge badge-warning">待设置空闲时间</span>
+                    {% endif %}
+                </div>
+
+                <div class="card-body">
+                    <!-- 快速统计 -->
+                    <div class="row text-center mb-3">
+                        <div class="col-4">
+                            <div class="stat-item">
+                                <h6 class="text-primary mb-0">{{ teacher.schedules|length }}</h6>
+                                <small class="text-muted">课程数</small>
+                            </div>
+                        </div>
+                        <div class="col-4">
+                            <div class="stat-item">
+                                <h6 class="text-success mb-0">{{ teacher.get_total_available_hours() }}</h6>
+                                <small class="text-muted">周可用小时</small>
+                            </div>
+                        </div>
+                        <div class="col-4">
+                            <div class="stat-item">
+                                {% set unique_students = [] %}
+                                {% for schedule in teacher.schedules %}
+                                {% if schedule.student and schedule.student not in unique_students %}
+                                {% set _ = unique_students.append(schedule.student) %}
+                                {% endif %}
+                                {% endfor %}
+                                <h6 class="text-info mb-0">{{ unique_students|length }}</h6>
+                                <small class="text-muted">学生数</small>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 最近/即将到来的课程（以当前时间为参考） -->
+                    {% if teacher.recent_schedule %}
+                    <div class="mb-3">
+                        <h6 class="text-muted mb-2">
+                            <i class="fas fa-clock"></i> 最近课程
+                        </h6>
+                        {% set s = teacher.recent_schedule %}
+                        <div class="small">
+                            <div class="d-flex justify-content-between">
+                                <span>
+                                    <i class="fas fa-book"></i>
+                                    {{ s.subject.name if s.subject else '未设置科目' }}
+                                </span>
+                                <span class="text-muted">{{ s.start_time.strftime('%m/%d %H:%M') }}</span>
+                            </div>
+                            <div class="text-muted">
+                                <i class="fas fa-user-graduate"></i> {{ s.student.name if s.student else '未分配学生' }}
+                            </div>
+                        </div>
+                    </div>
+                    {% endif %}
+
+                    <!-- 工作时间状态 -->
+                    <div class="mb-3">
+                        <h6 class="text-muted mb-2">
+                            <i class="fas fa-calendar-alt"></i> 本周工作时间
+                        </h6>
+                        <div class="availability-indicator">
+                            {% set weekly_availability = teacher.get_weekly_availability() %}
+                            {% for i in range(7) %}
+                            {% set availability = weekly_availability.get(i) %}
+                            {% if availability and availability.status == 'active' %}
+                            <span class="badge badge-success mr-1" title="{{ availability.get_time_range_str() }}">
+                                {{ ['一','二','三','四','五','六','日'][i] }}
+                            </span>
+                            {% elif availability and availability.status == 'inactive' %}
+                            <span class="badge badge-danger mr-1" title="不可用">
+                                {{ ['一','二','三','四','五','六','日'][i] }}
+                            </span>
+                            {% else %}
+                            <span class="badge badge-light mr-1" title="未设置">
+                                {{ ['一','二','三','四','五','六','日'][i] }}
+                            </span>
+                            {% endif %}
+                            {% endfor %}
+                        </div>
+                        {% if teacher.get_total_available_hours() > 0 %}
+                        <small class="text-muted">
+                            <i class="fas fa-clock"></i> 周可用 {{ teacher.get_total_available_hours() }} 小时
+                        </small>
+                        {% endif %}
+                    </div>
+                </div>
+
+                <div class="card-footer bg-white">
+                    <div class="btn-group w-100" role="group">
+                        <a href="{{ url_for('main.teacher_schedule', teacher_id=teacher.id) }}"
+                            class="btn btn-outline-info btn-sm" title="查看课程表">
+                            <i class="fas fa-calendar"></i>
+                        </a>
+                        <a href="{{ url_for('main.manage_teacher_availability', teacher_id=teacher.id) }}"
+                            class="btn btn-outline-success btn-sm" title="管理工作时间">
+                            <i class="fas fa-clock"></i>
+                        </a>
+                        <a href="{{ url_for('main.edit_teacher', teacher_id=teacher.id) }}"
+                            class="btn btn-outline-warning btn-sm" title="编辑信息">
+                            <i class="fas fa-edit"></i>
+                        </a>
+                        <button type="button" class="btn btn-outline-danger btn-sm"
+                            onclick="confirmDelete({{ teacher.id }}, '{{ teacher.name }}')" title="删除教师">
+                            <i class="fas fa-trash"></i>
+                        </button>
+                    </div>
+
+                    <!-- 主要操作按钮 -->
+                    <div class="mt-2">
+                        {% set weekly_availability = teacher.get_weekly_availability() %}
+                        {% set has_availability = weekly_availability.values()|selectattr('status', 'equalto',
+                        'active')|list|length > 0 %}
+                        {% if not has_availability %}
+                        <a href="{{ url_for('main.manage_teacher_availability', teacher_id=teacher.id) }}"
+                            class="btn btn-warning btn-sm w-100">
+                            <i class="fas fa-exclamation-circle"></i> 设置工作时间
+                        </a>
+                        {% else %}
+                        <a href="{{ url_for('main.teacher_schedule', teacher_id=teacher.id) }}"
+                            class="btn btn-primary btn-sm w-100">
+                            <i class="fas fa-eye"></i> 查看完整课程表
+                        </a>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+
+    {% if not teachers %}
+    <div class="text-center py-5">
+        <i class="fas fa-user-plus fa-3x text-muted mb-3"></i>
+        <h4 class="text-muted">还没有教师</h4>
+        <p class="text-muted">点击上方的"添加新教师"按钮开始添加教师</p>
+        <a href="{{ url_for('main.add_teacher') }}" class="btn btn-primary">
+            <i class="fas fa-plus"></i> 立即添加
+        </a>
+    </div>
+    {% endif %}
+</div>
+
+<!-- 删除确认模态框 -->
+<div class="modal fade" id="deleteModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">确认删除</h5>
+                <button type="button" class="close" data-dismiss="modal">
+                    <span>&times;</span>
+                </button>
+            </div>
+            <div class="modal-body">
+                <p>您确定要删除教师 <strong id="teacherName"></strong> 吗？</p>
+                <p class="text-warning">
+                    <i class="fas fa-exclamation-triangle"></i>
+                    注意：删除后将同时删除该教师的所有课程安排和空闲时间设置。
+                </p>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-dismiss="modal">取消</button>
+                <form id="deleteForm" method="POST" class="d-inline">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <button type="submit" class="btn btn-danger">确认删除</button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+    .teacher-card {
+        transition: transform 0.2s, box-shadow 0.2s;
+        border: none;
+        border-radius: 10px;
+    }
+
+    .teacher-card:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 4px 20px rgba(0, 0, 0, 0.1) !important;
+    }
+
+    .stat-item {
+        padding: 0.5rem 0;
+    }
+
+    .availability-indicator .badge {
+        font-size: 0.7rem;
+    }
+
+    .card-footer .btn-group .btn {
+        border-radius: 0;
+    }
+
+    .card-footer .btn-group .btn:first-child {
+        border-top-left-radius: 0.25rem;
+        border-bottom-left-radius: 0.25rem;
+    }
+
+    .card-footer .btn-group .btn:last-child {
+        border-top-right-radius: 0.25rem;
+        border-bottom-right-radius: 0.25rem;
+    }
+
+    .opacity-50 {
+        opacity: 0.5;
+    }
+</style>
+
+<script>
+    function confirmDelete(teacherId, teacherName) {
+        document.getElementById('teacherName').textContent = teacherName;
+        document.getElementById('deleteForm').action = '/delete_teacher/' + teacherId;
+        $('#deleteModal').modal('show');
+    }
+</script>
+{% endblock %}

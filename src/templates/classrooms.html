@@ -1,0 +1,445 @@
+{% extends "base.html" %}
+
+{% block title %}教室管理{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <div class="row">
+        <div class="col-12">
+            <!-- 页面标题和操作按钮 -->
+            <div class="d-flex justify-content-between align-items-center mb-4">
+                <h1 class="mb-0">
+                    <i class="fas fa-door-open text-primary"></i>
+                    教室管理
+                </h1>
+                <div>
+                    <a href="{{ url_for('main.classroom_availability') }}" class="btn btn-info btn-lg me-2">
+                        <i class="fas fa-search"></i> 教室可用性查询
+                    </a>
+                    <a href="{{ url_for('main.add_classroom') }}" class="btn btn-success btn-lg">
+                        <i class="fas fa-plus"></i> 添加新教室
+                    </a>
+                </div>
+            </div>
+
+            <!-- 搜索和过滤 -->
+            <div class="card mb-4">
+                <div class="card-header">
+                    <h5 class="mb-0"><i class="fas fa-search"></i> 搜索與篩選</h5>
+                </div>
+                <div class="card-body">
+                    <div class="row">
+                        <div class="col-md-4">
+                            <div class="mb-3">
+                                <label for="searchInput" class="form-label">搜索教室</label>
+                                <input type="text" id="searchInput" class="form-control" placeholder="搜索名稱、位置或設備...">
+                            </div>
+                        </div>
+                        <div class="col-md-2">
+                            <div class="mb-3">
+                                <label for="statusFilter" class="form-label">狀態篩選</label>
+                                <select id="statusFilter" class="form-select">
+                                    <option value="">所有狀態</option>
+                                    <option value="正常使用">正常使用</option>
+                                    <option value="維修中">維修中</option>
+                                    <option value="停用">停用</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="col-md-2">
+                            <div class="mb-3">
+                                <label for="capacityFilter" class="form-label">容量篩選</label>
+                                <select id="capacityFilter" class="form-select">
+                                    <option value="">所有容量</option>
+                                    <option value="small">小型 (≤10人)</option>
+                                    <option value="medium">中型 (11-20人)</option>
+                                    <option value="large">大型 (>20人)</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="col-md-2">
+                            <div class="mb-3">
+                                <label for="equipmentFilter" class="form-label">設備篩選</label>
+                                <select id="equipmentFilter" class="form-select">
+                                    <option value="">所有設備</option>
+                                    <option value="projector">投影機</option>
+                                    <option value="computer">電腦</option>
+                                    <option value="whiteboard">白板</option>
+                                    <option value="ac">空調</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="col-md-2">
+                            <div class="mb-3">
+                                <label for="availabilityFilter" class="form-label">可用性</label>
+                                <select id="availabilityFilter" class="form-select">
+                                    <option value="">所有教室</option>
+                                    <option value="available">目前可用</option>
+                                    <option value="occupied">使用中</option>
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 教室统计 -->
+            <div class="row mb-4">
+                <div class="col-md-3">
+                    <div class="card bg-primary text-white">
+                        <div class="card-body">
+                            <div class="d-flex justify-content-between">
+                                <div>
+                                    <h4 class="mb-0" id="totalClassrooms">{{ classrooms|length }}</h4>
+                                    <p class="mb-0">總教室數</p>
+                                </div>
+                                <div class="align-self-center">
+                                    <i class="fas fa-door-open fa-2x"></i>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-3">
+                    <div class="card bg-success text-white">
+                        <div class="card-body">
+                            <div class="d-flex justify-content-between">
+                                <div>
+                                    {% set available_count = classrooms|selectattr('status', 'equalto',
+                                    'active')|list|length %}
+                                    <h4 class="mb-0" id="availableClassrooms">{{ available_count }}</h4>
+                                    <p class="mb-0">可用教室</p>
+                                </div>
+                                <div class="align-self-center">
+                                    <i class="fas fa-check-circle fa-2x"></i>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-3">
+                    <div class="card bg-warning text-white">
+                        <div class="card-body">
+                            <div class="d-flex justify-content-between">
+                                <div>
+                                    {% set occupied_count = classroom_status.values()|select|list|length %}
+                                    <h4 class="mb-0" id="occupiedClassrooms">{{ occupied_count }}</h4>
+                                    <p class="mb-0">使用中</p>
+                                </div>
+                                <div class="align-self-center">
+                                    <i class="fas fa-users fa-2x"></i>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-3">
+                    <div class="card bg-info text-white">
+                        <div class="card-body">
+                            <div class="d-flex justify-content-between">
+                                <div>
+                                    <h4 class="mb-0" id="filteredCount">{{ classrooms|length }}</h4>
+                                    <p class="mb-0">顯示教室</p>
+                                </div>
+                                <div class="align-self-center">
+                                    <i class="fas fa-filter fa-2x"></i>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 教室列表 -->
+            <div class="card">
+                <div class="card-header">
+                    <h5 class="mb-0"><i class="fas fa-list"></i> 教室列表</h5>
+                </div>
+                <div class="card-body">
+                    <div class="table-responsive">
+                        <table class="table table-striped table-hover" id="classroomsTable">
+                            <thead class="table-dark">
+                                <tr>
+                                    <th>ID</th>
+                                    <th>教室名稱</th>
+                                    <th>位置</th>
+                                    <th>容量</th>
+                                    <th>面積</th>
+                                    <th>設備</th>
+                                    <th>狀態</th>
+                                    <th>當前狀態</th>
+                                    <th>使用率</th>
+                                    <th>操作</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for classroom in classrooms %}
+                                <tr data-classroom-id="{{ classroom.id }}">
+                                    <td>{{ classroom.id }}</td>
+                                    <td>
+                                        <strong>{{ classroom.name }}</strong>
+                                        {% if classroom.notes %}
+                                        <br><small class="text-muted">{{ classroom.notes[:50] }}{% if
+                                            classroom.notes|length > 50 %}...{% endif %}</small>
+                                        {% endif %}
+                                    </td>
+                                    <td>
+                                        {% if classroom.location %}
+                                        <span class="text-info">{{ classroom.location }}</span>
+                                        {% else %}
+                                        <span class="text-muted">未設定</span>
+                                        {% endif %}
+                                    </td>
+                                    <td>
+                                        {% if classroom.capacity %}
+                                        <span class="badge bg-secondary">{{ classroom.capacity }}人</span>
+                                        {% else %}
+                                        <span class="text-muted">未設定</span>
+                                        {% endif %}
+                                    </td>
+                                    <td>
+                                        {% if classroom.area %}
+                                        {{ classroom.area }}m²
+                                        {% else %}
+                                        <span class="text-muted">未設定</span>
+                                        {% endif %}
+                                    </td>
+                                    <td>
+                                        <div class="d-flex flex-wrap gap-1">
+                                            {% if classroom.has_projector %}
+                                            <span class="badge bg-primary" title="投影機"><i
+                                                    class="fas fa-video"></i></span>
+                                            {% endif %}
+                                            {% if classroom.has_computer %}
+                                            <span class="badge bg-success" title="電腦"><i
+                                                    class="fas fa-desktop"></i></span>
+                                            {% endif %}
+                                            {% if classroom.has_whiteboard %}
+                                            <span class="badge bg-info" title="白板"><i
+                                                    class="fas fa-chalkboard"></i></span>
+                                            {% endif %}
+                                            {% if classroom.has_air_conditioning %}
+                                            <span class="badge bg-warning" title="空調"><i
+                                                    class="fas fa-snowflake"></i></span>
+                                            {% endif %}
+                                            {% if classroom.equipment_list %}
+                                            <span class="badge bg-secondary" title="其他設備">+{{
+                                                classroom.equipment_list|length }}</span>
+                                            {% endif %}
+                                        </div>
+                                    </td>
+                                    <td>
+                                        {% if classroom.status == 'active' %}
+                                        <span class="badge bg-success">{{ classroom.status_display }}</span>
+                                        {% elif classroom.status == 'maintenance' %}
+                                        <span class="badge bg-warning">{{ classroom.status_display }}</span>
+                                        {% else %}
+                                        <span class="badge bg-danger">{{ classroom.status_display }}</span>
+                                        {% endif %}
+                                    </td>
+                                    <td>
+                                        {% if classroom_status[classroom.id] %}
+                                        <span class="badge bg-danger">使用中</span>
+                                        {% else %}
+                                        <span class="badge bg-success">空閒</span>
+                                        {% endif %}
+                                    </td>
+                                    <td>
+                                        <div class="progress" style="height: 20px;">
+                                            {% set utilization = classroom.utilization_today %}
+                                            <div class="progress-bar 
+                                                {% if utilization < 30 %}bg-success
+                                                {% elif utilization < 70 %}bg-warning
+                                                {% else %}bg-danger{% endif %}" role="progressbar"
+                                                style="width: {{ utilization }}%" title="{{ utilization|round(1) }}%">
+                                                {{ utilization|round(1) }}%
+                                            </div>
+                                        </div>
+                                    </td>
+                                    <td>
+                                        <div class="btn-group" role="group">
+                                            <a href="{{ url_for('main.classroom_schedule', classroom_id=classroom.id) }}"
+                                                class="btn btn-sm btn-info" title="查看課程表">
+                                                <i class="fas fa-calendar-alt"></i>
+                                            </a>
+                                            <a href="{{ url_for('main.manage_classroom_capacity', classroom_id=classroom.id) }}"
+                                                class="btn btn-sm btn-success" title="容量管理">
+                                                <i class="fas fa-clock"></i>
+                                            </a>
+                                            <a href="{{ url_for('main.edit_classroom', classroom_id=classroom.id) }}"
+                                                class="btn btn-sm btn-warning" title="編輯">
+                                                <i class="fas fa-edit"></i>
+                                            </a>
+                                            <form
+                                                action="{{ url_for('main.delete_classroom', classroom_id=classroom.id) }}"
+                                                method="POST" style="display:inline;"
+                                                onsubmit="return confirm('確定要刪除教室 {{ classroom.name }} 嗎？');">
+                                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                                <button type="submit" class="btn btn-sm btn-danger" title="刪除">
+                                                    <i class="fas fa-trash"></i>
+                                                </button>
+                                            </form>
+                                        </div>
+                                    </td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+
+                    {% if not classrooms %}
+                    <div class="text-center py-4">
+                        <i class="fas fa-door-open fa-3x text-muted mb-3"></i>
+                        <h5 class="text-muted">暫無教室資料</h5>
+                        <p class="text-muted">點擊上方按鈕添加第一間教室</p>
+                    </div>
+                    {% endif %}
+                </div>
+            </div>
+
+            <!-- 返回首页按钮 -->
+            <div class="mt-4 text-center">
+                <a href="{{ url_for('main.index') }}" class="btn btn-secondary btn-lg">
+                    <i class="fas fa-home"></i> 返回首頁
+                </a>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+    .card {
+        box-shadow: 0 0.125rem 0.25rem rgba(0, 0, 0, 0.075);
+        border: 1px solid rgba(0, 0, 0, 0.125);
+    }
+
+    .table-hover tbody tr:hover {
+        background-color: rgba(0, 123, 255, 0.1);
+    }
+
+    .btn-group .btn {
+        margin-right: 2px;
+    }
+
+    .btn-group .btn:last-child {
+        margin-right: 0;
+    }
+
+    .badge {
+        font-size: 0.8em;
+    }
+
+    .progress {
+        min-width: 80px;
+    }
+
+    .gap-1 {
+        gap: 0.25rem !important;
+    }
+
+    @media (max-width: 768px) {
+        .btn-group {
+            flex-direction: column;
+        }
+
+        .btn-group .btn {
+            margin-bottom: 2px;
+            margin-right: 0;
+        }
+    }
+</style>
+
+<script>
+    document.addEventListener('DOMContentLoaded', function () {
+        const searchInput = document.getElementById('searchInput');
+        const statusFilter = document.getElementById('statusFilter');
+        const capacityFilter = document.getElementById('capacityFilter');
+        const equipmentFilter = document.getElementById('equipmentFilter');
+        const availabilityFilter = document.getElementById('availabilityFilter');
+        const classroomsTable = document.getElementById('classroomsTable');
+        const filteredCount = document.getElementById('filteredCount');
+
+        const rows = classroomsTable.querySelectorAll('tbody tr');
+
+        // 搜索和篩選函數
+        function filterClassrooms() {
+            const searchTerm = searchInput.value.toLowerCase();
+            const selectedStatus = statusFilter.value;
+            const selectedCapacity = capacityFilter.value;
+            const selectedEquipment = equipmentFilter.value;
+            const selectedAvailability = availabilityFilter.value;
+
+            let visibleCount = 0;
+
+            rows.forEach(row => {
+                const name = row.cells[1].textContent.toLowerCase();
+                const location = row.cells[2].textContent.toLowerCase();
+                const equipment = row.cells[5].textContent.toLowerCase();
+                const status = row.cells[6].textContent.toLowerCase();
+                const availability = row.cells[7].textContent.toLowerCase();
+
+                // 容量篩選
+                const capacityCell = row.cells[3].textContent;
+                let matchesCapacity = true;
+                if (selectedCapacity) {
+                    const capacityMatch = capacityCell.match(/(\d+)人/);
+                    if (capacityMatch) {
+                        const capacity = parseInt(capacityMatch[1]);
+                        if (selectedCapacity === 'small' && capacity > 10) matchesCapacity = false;
+                        if (selectedCapacity === 'medium' && (capacity <= 10 || capacity > 20)) matchesCapacity = false;
+                        if (selectedCapacity === 'large' && capacity <= 20) matchesCapacity = false;
+                    } else if (selectedCapacity !== '') {
+                        matchesCapacity = false;
+                    }
+                }
+
+                // 設備篩選
+                let matchesEquipment = true;
+                if (selectedEquipment) {
+                    const equipmentIcons = row.cells[5].innerHTML;
+                    switch (selectedEquipment) {
+                        case 'projector':
+                            matchesEquipment = equipmentIcons.includes('fa-video');
+                            break;
+                        case 'computer':
+                            matchesEquipment = equipmentIcons.includes('fa-desktop');
+                            break;
+                        case 'whiteboard':
+                            matchesEquipment = equipmentIcons.includes('fa-chalkboard');
+                            break;
+                        case 'ac':
+                            matchesEquipment = equipmentIcons.includes('fa-snowflake');
+                            break;
+                    }
+                }
+
+                const matchesSearch = !searchTerm ||
+                    name.includes(searchTerm) ||
+                    location.includes(searchTerm) ||
+                    equipment.includes(searchTerm);
+
+                const matchesStatus = !selectedStatus || status.includes(selectedStatus.toLowerCase());
+                const matchesAvailability = !selectedAvailability ||
+                    (selectedAvailability === 'available' && availability.includes('空閒')) ||
+                    (selectedAvailability === 'occupied' && availability.includes('使用中'));
+
+                if (matchesSearch && matchesStatus && matchesCapacity && matchesEquipment && matchesAvailability) {
+                    row.style.display = '';
+                    visibleCount++;
+                } else {
+                    row.style.display = 'none';
+                }
+            });
+
+            filteredCount.textContent = visibleCount;
+        }
+
+        // 綁定事件監聽器
+        searchInput.addEventListener('input', filterClassrooms);
+        statusFilter.addEventListener('change', filterClassrooms);
+        capacityFilter.addEventListener('change', filterClassrooms);
+        equipmentFilter.addEventListener('change', filterClassrooms);
+        availabilityFilter.addEventListener('change', filterClassrooms);
+    });
+</script>
+{% endblock %}
