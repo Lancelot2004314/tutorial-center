@@ -122,6 +122,10 @@ def create_app():
     from routes.payment_analytics import payment_analytics_bp
     app.register_blueprint(payment_analytics_bp)
 
+    # Import and register retention analytics blueprint
+    from routes.retention_analytics import retention_analytics_bp
+    app.register_blueprint(retention_analytics_bp)
+
     # Register CLI commands (commented out since scripts.manage was deleted)
     # from scripts.manage import register_commands
     # register_commands(app)
